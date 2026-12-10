@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Volca Beats — библиотека битов</title>
-<meta name="description" content="Биты для KORG volca beats по шагам: сетка 16 шагов, прослушивание в браузере, конструктор и шпаргалка по кнопкам.">
+<title>Volca — биты и бас</title>
+<meta name="description" content="Биты и бас-линии для KORG volca beats и volca bass по шагам: сетка 16 шагов, прослушивание в браузере, конструктор и шпаргалка по кнопкам.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23151515'/%3E%3Ccircle cx='5' cy='8' r='2.2' fill='%23ff5a1f'/%3E%3Ccircle cx='11' cy='8' r='2.2' fill='%23555'/%3E%3C/svg%3E">
 <style>
 :root{
   color-scheme:dark;
   --bg:#0f0f10; --panel:#19191b; --panel2:#222225; --line:#2e2e32;
-  --text:#ececec; --muted:#9a9aa1; --accent:#ff5a1f; --led:#ff3b1f; --ok:#3ecf8e;
+  --text:#ececec; --muted:#9a9aa1; --accent:#ff5a1f; --led:#ff3b1f; --ok:#3ecf8e; --bass:#3ecf8e;
   --radius:12px;
 }
 *{box-sizing:border-box}
@@ -85,12 +85,24 @@ th{color:var(--muted);font-weight:500}
   .num{font-size:9px}.cell{border-radius:3px}
   .tempo input{width:110px}
 }
+.setup{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:18px 0 0}
+.chip{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:5px 12px;font:inherit;font-size:14px;cursor:pointer}
+.chip.on{color:var(--text);border-color:var(--accent)}
+.chip:disabled{opacity:.45;cursor:default}.chip small{font-size:11px}
+.mh{font-weight:700;font-size:14px;margin:14px 0 6px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 8px}
+.tab{background:var(--panel2);border:0;color:var(--muted);border-radius:999px;padding:5px 12px;font:inherit;font-size:14px;cursor:pointer}
+.tab.on{color:var(--text);background:#3a3a40}
+.seqlist{margin-top:6px;columns:2;font-size:14px}
+.lbl.blk b{color:#9a9aa1}
+.cell.bk{background:#1f1f22}
+.cell.sl{border-style:dashed}
 footer{color:#66666c;font-size:13px;margin-top:40px;border-top:1px solid var(--line);padding-top:14px}
 </style>
 </head>
 <body>
 <header><div class="hdr">
-  <a class="logo" href="#/"><i></i>volca&nbsp;beats · биты</a>
+  <a class="logo" href="#/"><i></i>volca · биты</a>
   <nav>
     <a href="#/" data-nav="lib">Биты</a>
     <a href="#/make" data-nav="make">Конструктор</a>
@@ -99,7 +111,7 @@ footer{color:#66666c;font-size:13px;margin-top:40px;border-top:1px solid var(--l
 </div></header>
 <main class="wrap" id="app"></main>
 <div class="wrap"><footer>
-  Неофициальный сайт любителей KORG volca beats. Звук в браузере — простая имитация, на самой volca бит звучит иначе (и лучше 😉).
+  Неофициальный сайт любителей KORG volca. Звук в браузере — простая имитация, на самих volca звучит иначе (и лучше 😉).
   Ритмы «по мотивам» записаны по памяти и на слух — если нашли ошибку, напишите нам.
 </footer></div>
 
@@ -178,15 +190,58 @@ const BEATS = [
    trick:'Добавьте хэт на все нечётные шаги и клаве на 4 и 12 — получится реггетон-подобный грув.'},
 ];
 
+// ---------- Басовые линии (volca bass) ----------
+// notes: {шаг: MIDI-нота}, 36 = C2; slide: шаги, с которых нота «скользит» в следующую
+function bassFrom(def){const n=Array(16).fill(0);for(const k in def.notes)n[k-1]=def.notes[k];
+  const s=Array(16).fill(false);(def.slide||[]).forEach(x=>s[x-1]=true);
+  return {notes:n,slide:s,cutoff:def.cutoff||500,peak:def.peak||5,env:def.env||1200};}
+const seq8=(arr)=>Object.fromEntries(arr.map((v,i)=>[i*2+1,v]).filter(x=>x[1]));
+const BASS_ADD = {
+  'billie-jean':{notes:seq8([42,37,40,42,40,37,35,37]),cutoff:700,peak:3,env:700,
+    sound:['CUTOFF чуть выше середины, PEAK почти на нуле — мягкий «резиновый» бас.','DECAY/RELEASE короче — ноты отрывистые.'],
+    about:'Бас-линия — та самая «бегущая» восьмыми: F♯ C♯ E F♯ E C♯ B C♯ (по памяти).'},
+  'house':{notes:{1:36,3:36,4:39,7:43,8:41,11:36,12:38,15:39,16:36},slide:[7,15],cutoff:500,peak:8,env:1500,
+    sound:['CUTOFF около 10 часов, PEAK на 1/3, CUTOFF EG INT вправо — «квакающий» хаусный бас.']},
+  'minimal-hawtin':{notes:{1:36,2:36,3:48,5:36,6:39,7:36,8:46,9:36,11:48,12:36,13:43,15:39,16:41},slide:[3,8,13],cutoff:300,peak:16,env:2600,
+    sound:['PEAK почти до упора, CUTOFF низко, CUTOFF EG INT вправо — кислотный «303-визг».','Крутите CUTOFF на ходу — в этом весь эсид.'],
+    about:'Кислотная линия в духе Plastikman: октавные скачки и slide. Это наш рисунок «в духе», не копия трека.'},
+  'techno':{notes:{2:36,3:36,4:36,6:36,7:36,8:36,10:36,11:36,12:36,14:36,15:36,16:43},cutoff:350,peak:6,env:900,
+    sound:['DECAY/RELEASE коротко, CUTOFF низко — «роллинг» бас между ударами бочки.']},
+};
+BEATS.forEach(b=>{const a=BASS_ADD[b.slug];if(a){b.bass=bassFrom(a);b.bassSound=a.sound||[];b.bassAbout=a.about||'';}});
+
+// ---------- Установки ----------
+const SETUPS=[
+  {id:'beats',label:'beats',m:['beats']},
+  {id:'bass',label:'bass',m:['bass']},
+  {id:'beats+bass',label:'beats + bass',m:['beats','bass']},
+  {id:'drum',label:'drum',soon:true},
+  {id:'drum+bass',label:'drum + bass',soon:true},
+];
+let SETUP='beats';
+try{const s=localStorage.getItem('setup');if(SETUPS.some(x=>x.id===s&&!x.soon))SETUP=s;}catch(e){}
+const has=m=>SETUPS.find(x=>x.id===SETUP).m.includes(m);
+const machinesOf=b=>[...(b.p?['beats']:[]),...(b.bass?['bass']:[])];
+
 // ---------- Утилиты паттерна ----------
 const emptyPat = () => Object.fromEntries(PARTS.map(p=>[p.id, Array(16).fill(false)]));
-function patFrom(def){const m=emptyPat();for(const k in def)def[k].forEach(s=>m[k][s-1]=true);return m;}
-function encode(m,bpm){return PARTS.map(p=>{let v=0;m[p.id].forEach((on,i)=>{if(on)v|=1<<i});return v.toString(16).padStart(4,'0')}).join('')+'-'+bpm;}
-function decode(str){const [h,b]=(str||'').split('-');const m=emptyPat();
+const emptyBass = () => ({notes:Array(16).fill(0),slide:Array(16).fill(false),cutoff:500,peak:6,env:1200});
+function patFrom(def){const m=emptyPat();for(const k in (def||{}))def[k].forEach(s=>m[k][s-1]=true);return m;}
+const hex=(v,n)=>v.toString(16).padStart(n,'0');
+function encode(m,bpm,bass){let s=PARTS.map(p=>{let v=0;m[p.id].forEach((on,i)=>{if(on)v|=1<<i});return hex(v,4)}).join('')+'-'+bpm;
+  if(bass){let sl=0;bass.slide.forEach((on,i)=>{if(on)sl|=1<<i});s+='-'+bass.notes.map(n=>hex(n,2)).join('')+hex(sl,4);}
+  return s;}
+function decode(str){const [h,b,bs]=(str||'').split('-');const m=emptyPat();
   if(!/^[0-9a-f]{40}$/.test(h||''))return null;
   PARTS.forEach((p,j)=>{const v=parseInt(h.substr(j*4,4),16);for(let i=0;i<16;i++)m[p.id][i]=!!(v&(1<<i));});
-  return {m,bpm:Math.min(300,Math.max(40,parseInt(b)||120))};}
+  let bass=null;
+  if(/^[0-9a-f]{36}$/.test(bs||'')){bass=emptyBass();for(let i=0;i<16;i++){const n=parseInt(bs.substr(i*2,2),16);bass.notes[i]=(n>=24&&n<=72)?n:0;}
+    const sl=parseInt(bs.substr(32,4),16);for(let i=0;i<16;i++)bass.slide[i]=!!(sl&(1<<i));}
+  return {m,bpm:Math.min(300,Math.max(40,parseInt(b)||120)),bass};}
 const stepsOf = arr => arr.map((on,i)=>on?i+1:0).filter(Boolean);
+const NN=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const noteName=n=>NN[n%12]+(Math.floor(n/12)-1);
+const isBlack=n=>[1,3,6,8,10].includes(n%12);
 
 // ---------- Звук (Web Audio, синтез) ----------
 let AC=null, noiseBuf=null, master=null;
@@ -219,15 +274,39 @@ const VOICE={
 };
 function preview(id){audio();VOICE[id](AC.currentTime+.01);}
 
+// Бас: 3 пилы (VCO1–3) → ФНЧ с огибающей → VCA
+const mtof=n=>440*Math.pow(2,(n-69)/12);
+function bassVoice(t,note,b){
+  const f=AC.createBiquadFilter();f.type='lowpass';f.Q.value=b.peak;
+  f.frequency.setValueAtTime(Math.min(16000,b.cutoff+b.env),t);f.frequency.setTargetAtTime(b.cutoff,t+.003,.09);
+  const a=AC.createGain();a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(.42,t+.006);a.gain.setTargetAtTime(.3,t+.01,.25);
+  f.connect(a);a.connect(master);
+  const os=[0,7,-7].map(c=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(mtof(note),t);o.detune.value=c;o.connect(f);o.start(t);return o;});
+  return {os,a,f};
+}
+function bassRelease(v,t){v.a.gain.cancelScheduledValues(t);v.a.gain.setTargetAtTime(0,t,.025);v.os.forEach(o=>o.stop(t+.25));}
+function bassGlide(v,t,note){v.os.forEach(o=>{o.frequency.cancelScheduledValues(t);o.frequency.setTargetAtTime(mtof(note),t,.025);});}
+function previewNote(n,b){audio();const t=AC.currentTime+.01;const v=bassVoice(t,n,b||emptyBass());bassRelease(v,t+.25);}
+
 // ---------- Секвенсер ----------
-const Seq={m:null,bpm:120,playing:false,step:0,next:0,timer:null,q:[],onStep:null,
-  start(m,bpm,onStep){audio();this.stop();this.m=m;this.bpm=bpm;this.onStep=onStep;this.playing=true;this.step=0;this.next=AC.currentTime+.06;this.q=[];
+const Seq={song:null,bpm:120,playing:false,step:0,next:0,timer:null,q:[],onStep:null,bv:null,
+  start(song,bpm,onStep){audio();this.stop();this.song=song;this.bpm=bpm;this.onStep=onStep;this.playing=true;this.step=0;this.next=AC.currentTime+.06;this.q=[];this.bv=null;
     this.timer=setInterval(()=>this.tick(),25);this.raf();},
-  stop(){this.playing=false;clearInterval(this.timer);this.timer=null;this.q=[];if(this.onStep)this.onStep(-1);},
-  tick(){const dur=60/this.bpm/4;
+  stop(){this.playing=false;clearInterval(this.timer);this.timer=null;this.q=[];
+    if(this.bv&&AC){bassRelease(this.bv,AC.currentTime);this.bv=null;}
+    if(this.onStep)this.onStep(-1);this.song=null;},
+  tick(){const dur=60/this.bpm/4, S=this.song;
     while(this.next<AC.currentTime+.12){
-      PARTS.forEach(p=>{if(this.m[p.id][this.step])VOICE[p.id](this.next);});
-      this.q.push({s:this.step,t:this.next});this.next+=dur;this.step=(this.step+1)%16;}},
+      const s=this.step,t=this.next;
+      if(S.m)PARTS.forEach(p=>{if(S.m[p.id][s])VOICE[p.id](t);});
+      if(S.bass){const B=S.bass,n=B.notes[s],pv=(s+15)%16;
+        if(n){
+          if(this.bv&&B.slide[pv]&&B.notes[pv])bassGlide(this.bv,t,n);
+          else{if(this.bv)bassRelease(this.bv,t);this.bv=bassVoice(t,n,B);}
+          if(!(B.slide[s]&&B.notes[(s+1)%16])){bassRelease(this.bv,t+dur*.8);this.bv=null;}
+        }else if(this.bv){bassRelease(this.bv,t);this.bv=null;}
+      }
+      this.q.push({s,t});this.next+=dur;this.step=(s+1)%16;}},
   raf(){if(!this.playing)return;let cur=null;while(this.q.length&&this.q[0].t<=AC.currentTime){cur=this.q.shift().s;}
     if(cur!==null&&this.onStep)this.onStep(cur);requestAnimationFrame(()=>this.raf());}
 };
@@ -235,96 +314,188 @@ const Seq={m:null,bpm:120,playing:false,step:0,next:0,timer:null,q:[],onStep:nul
 // ---------- Отрисовка ----------
 const app=document.getElementById('app');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nums=()=>{let h='<div></div>';for(let i=1;i<=16;i++)h+=`<div class="num" data-n="${i-1}">${i}</div>`;return h;};
 
 function gridHTML(){
-  let h='<div class="gridwrap"><div class="grid"><div></div>';
-  for(let i=1;i<=16;i++)h+=`<div class="num" data-n="${i-1}">${i}</div>`;
+  let h='<div class="gridwrap"><div class="grid">'+nums();
   PARTS.forEach(p=>{
     h+=`<div class="lbl" data-prev="${p.id}" title="Послушать звук"><b><span class="sw" style="background:${p.color}"></span>${p.n} ${p.name}</b>${p.ru}</div>`;
     for(let i=0;i<16;i++)h+=`<button class="cell${Math.floor(i/4)%2?' g':''}" data-p="${p.id}" data-i="${i}" aria-label="${p.name} шаг ${i+1}"></button>`;
   });
   return h+'</div></div>';
 }
-function paintGrid(root,m){root.querySelectorAll('.cell').forEach(c=>{const p=PARTS.find(x=>x.id===c.dataset.p);const on=m[p.id][+c.dataset.i];
+function paintGrid(root,m){root.querySelectorAll('.cell[data-p]').forEach(c=>{const p=PARTS.find(x=>x.id===c.dataset.p);const on=m[p.id][+c.dataset.i];
   c.classList.toggle('on',on);c.style.background=on?p.color:'';});}
 function playhead(root,s){root.querySelectorAll('.now').forEach(e=>e.classList.remove('now'));if(s<0)return;
   root.querySelectorAll(`.cell[data-i="${s}"],.num[data-n="${s}"]`).forEach(e=>e.classList.add('now'));}
 
-function recipe(m,bpm){
+function bassRows(b,full){
+  if(full)return Array.from({length:16},(_,i)=>48-i); // C3 … A1
+  const ns=b.notes.filter(Boolean);const hi=Math.min(60,Math.max(...ns)+1),lo=Math.max(28,Math.min(...ns)-1);
+  return Array.from({length:hi-lo+1},(_,i)=>hi-i);
+}
+function bassGridHTML(b,full){
+  let h='<div class="gridwrap"><div class="grid bassgrid">'+nums();
+  bassRows(b,full).forEach(n=>{
+    h+=`<div class="lbl${isBlack(n)?' blk':''}" data-pn="${n}" title="Послушать ноту"><b>${noteName(n)}</b></div>`;
+    for(let i=0;i<16;i++)h+=`<button class="cell${Math.floor(i/4)%2?' g':''}${isBlack(n)?' bk':''}" data-bn="${n}" data-i="${i}" aria-label="${noteName(n)} шаг ${i+1}"></button>`;
+  });
+  h+=`<div class="lbl"><b>slide ⤳</b></div>`;
+  for(let i=0;i<16;i++)h+=`<button class="cell sl" data-sl="${i}" data-i="${i}" aria-label="slide шаг ${i+1}"></button>`;
+  return h+'</div></div>';
+}
+function paintBass(root,b){
+  root.querySelectorAll('.cell[data-bn]').forEach(c=>{const on=b.notes[+c.dataset.i]===+c.dataset.bn;const sl=on&&b.slide[+c.dataset.i];
+    c.classList.toggle('on',on);c.style.background=on?'var(--bass)':'';c.style.boxShadow=sl?'inset -5px 0 0 #fff':'';});
+  root.querySelectorAll('.cell[data-sl]').forEach(c=>{const on=b.slide[+c.dataset.sl];c.classList.toggle('on',on);c.style.background=on?'#e8e8e8':'';});
+}
+
+function recipeBeats(m,bpm,synced){
   const li=['Остановить воспроизведение: <kbd>▶</kbd>.','Стереть паттерн: зажать <kbd>FUNC</kbd> + <kbd>16</kbd>.','Включить <kbd>STEP MODE</kbd> (кнопка горит) — теперь кнопки 1–16 это шаги.'];
   PARTS.forEach(p=>{const s=stepsOf(m[p.id]);if(s.length)li.push(`<span class="sw" style="background:${p.color}"></span><b>${p.ru[0].toUpperCase()+p.ru.slice(1)}</b>: <kbd>FUNC</kbd> + <kbd>${p.n}</kbd> → шаги <b>${s.join(', ')}</b>`);});
-  li.push(`<kbd>▶</kbd> и ручка <kbd>TEMPO</kbd> ≈ <b>${bpm}</b>.`);
+  li.push(`<kbd>▶</kbd> и ручка <kbd>TEMPO</kbd> ≈ <b>${bpm}</b>${synced?' — в связке темп задаёт именно beats':''}.`);
   li.push('Сохранить: <kbd>▶</kbd> стоп → зажать <kbd>FUNC</kbd> + <kbd>MEMORY</kbd> → номер ячейки <kbd>1–8</kbd>.');
   return '<ol class="steps">'+li.map(x=>`<li>${x}</li>`).join('')+'</ol>';
 }
+function recipeBass(b,bpm,synced){
+  const last=b.notes.reduce((a,n,i)=>n?i:a,-1);
+  const li=['Остановить: <kbd>▶</kbd>. Стереть всё: <kbd>FUNC</kbd> + <kbd>16</kbd>.',
+    'Все три генератора играют одну линию (толстый унисон): <kbd>FUNC</kbd> + <kbd>3</kbd>. Кнопки <kbd>VCO1</kbd>–<kbd>VCO3</kbd> должны гореть.',
+    `Ручка <kbd>OCTAVE</kbd> — так, чтобы самая низкая нота (<b>${noteName(Math.min(...b.notes.filter(Boolean)))}</b>) звучала басом; начните с середины.`,
+    'Пошаговая запись: <kbd>FUNC</kbd> + <kbd>REC</kbd>.'];
+  if(last<0)li.push('Нот пока нет — нажимайте клетки в сетке баса.');
+  else{const seq=[];for(let i=0;i<=last;i++)seq.push(b.notes[i]?`<b>${i+1}</b>: ${noteName(b.notes[i])}`:`<b>${i+1}</b>: <span class="note">пропуск <kbd>REC</kbd></span>`);
+    li.push('По порядку, шаг за шагом — нажимайте клавишу ноты (или <kbd>REC</kbd>, если шаг пустой):<div class="seqlist">'+seq.join('<br>')+'</div>');
+    li.push('Выйти из записи: <kbd>FUNC</kbd>.');}
+  const sl=stepsOf(b.slide);
+  if(sl.length)li.push(`Slide (связные ноты): <kbd>FUNC</kbd> + <kbd>STEP MODE</kbd> → шаги <b>${sl.join(', ')}</b>.`);
+  li.push(synced?'Темп в связке задаёт beats — ручку TEMPO на bass не трогайте.':`<kbd>▶</kbd> и <kbd>TEMPO</kbd> ≈ <b>${bpm}</b>.`);
+  li.push('Сохранить: <kbd>▶</kbd> стоп → <kbd>FUNC</kbd> + <kbd>MEMORY</kbd> → ячейка <kbd>1–8</kbd>.');
+  return '<ol class="steps">'+li.map(x=>`<li>${x}</li>`).join('')+'</ol>'+
+   '<p class="note">Какая из 16 кнопок какая нота — по рисунку клавиатуры на панели bass. Раскладку уточним, когда машинка приедет.</p>';
+}
+function recipeSync(){
+  return `<ol class="steps">
+   <li>Кабель 3.5 мм (есть в комплекте bass): <kbd>SYNC OUT</kbd> на volca beats → <kbd>SYNC IN</kbd> на volca bass.</li>
+   <li>Темп задаёт beats: крутите <kbd>TEMPO</kbd> на beats. У bass, пока кабель в SYNC IN, свои часы отключены.</li>
+   <li>Запуск: <kbd>▶</kbd> на beats. Если бас молчит — нажмите <kbd>▶</kbd> и на bass. <span class="note">(как именно стартует — проверим на машинках)</span></li>
+   <li>Бас бежит вдвое быстрее или медленнее? Значит, на машинках разная настройка синхро. Включите volca с зажатым <kbd>FUNC</kbd> → кнопка <kbd>8</kbd> — выбрать одинаковое значение на обеих → <kbd>REC</kbd> сохранить. По умолчанию у обеих «импульс на 2 шага».</li>
+   <li>Слышно обе через встроенные динамики. Для наушников или записи нужен маленький микшер — аудиовхода у volca нет.</li>
+  </ol><p class="note">По официальным руководствам KORG. Старые прошивки (beats до 1.03, bass до 1.02) настройки синхро не имеют.</p>`;
+}
 
-function playerBlock(root,m,bpm,{editable=true,onChange}={}){
-  root.innerHTML=`<div class="controls"><button class="btn" data-play>▶ Слушать</button>
+function player(root,song,bpm,{editable=true,showBeats=true,showBass=false,fullBass=false,onChange}={}){
+  root.innerHTML=`<div class="controls"><button class="btn" data-play>▶ ${showBeats&&showBass?'Слушать вместе':'Слушать'}</button>
     <label class="tempo">Темп <input type="range" min="60" max="200" value="${bpm}" data-tempo><b data-bpm>${bpm}</b></label>
-    ${editable?'<span class="note">Нажимайте на клетки — бит меняется на ходу</span>':''}</div>${gridHTML()}`;
-  paintGrid(root,m);
+    ${editable?'<span class="note">Нажимайте на клетки — меняется на ходу</span>':''}</div>
+    ${showBeats?'<div class="mh">🥁 volca beats</div><div data-beats>'+gridHTML()+'</div>':''}
+    ${showBass?'<div class="mh">🎸 volca bass — ноты</div><div data-bass>'+bassGridHTML(song.bass,fullBass)+'</div>':''}`;
+  const play={m:showBeats?song.m:null,bass:showBass?song.bass:null};
+  if(showBeats)paintGrid(root,song.m);if(showBass)paintBass(root,song.bass);
   const btn=root.querySelector('[data-play]'), tempo=root.querySelector('[data-tempo]'), bv=root.querySelector('[data-bpm]');
-  const ph=s=>playhead(root,s);
-  btn.onclick=()=>{if(Seq.playing&&Seq.m===m){Seq.stop();btn.textContent='▶ Слушать';}else{Seq.start(m,+tempo.value,ph);document.querySelectorAll('[data-play]').forEach(b=>b.textContent='▶ Слушать');btn.textContent='■ Стоп';}};
-  tempo.oninput=()=>{bv.textContent=tempo.value;if(Seq.m===m)Seq.bpm=+tempo.value;onChange&&onChange();};
-  root.querySelectorAll('.lbl').forEach(l=>l.onclick=()=>preview(l.dataset.prev));
-  if(editable)root.querySelectorAll('.cell').forEach(c=>c.onclick=()=>{const a=m[c.dataset.p];a[+c.dataset.i]=!a[+c.dataset.i];
-    if(a[+c.dataset.i]&&!Seq.playing)preview(c.dataset.p);paintGrid(root,m);onChange&&onChange();});
+  const label=btn.textContent;
+  btn.onclick=()=>{if(Seq.playing&&Seq.song===play){Seq.stop();btn.textContent=label;}
+    else{Seq.start(play,+tempo.value,s=>playhead(root,s));btn.textContent='■ Стоп';}};
+  tempo.oninput=()=>{bv.textContent=tempo.value;if(Seq.song===play)Seq.bpm=+tempo.value;onChange&&onChange();};
+  root.querySelectorAll('.lbl[data-prev]').forEach(l=>l.onclick=()=>preview(l.dataset.prev));
+  root.querySelectorAll('.lbl[data-pn]').forEach(l=>l.onclick=()=>previewNote(+l.dataset.pn,song.bass));
+  if(editable){
+    root.querySelectorAll('.cell[data-p]').forEach(c=>c.onclick=()=>{const a=song.m[c.dataset.p];a[+c.dataset.i]=!a[+c.dataset.i];
+      if(a[+c.dataset.i]&&!Seq.playing)preview(c.dataset.p);paintGrid(root,song.m);onChange&&onChange();});
+    root.querySelectorAll('.cell[data-bn]').forEach(c=>c.onclick=()=>{const b=song.bass,i=+c.dataset.i,n=+c.dataset.bn;
+      if(b.notes[i]===n){b.notes[i]=0;b.slide[i]=false;}else{b.notes[i]=n;if(!Seq.playing)previewNote(n,b);}
+      paintBass(root,b);onChange&&onChange();});
+    root.querySelectorAll('.cell[data-sl]').forEach(c=>c.onclick=()=>{const b=song.bass,i=+c.dataset.sl;if(!b.notes[i])return;
+      b.slide[i]=!b.slide[i];paintBass(root,b);onChange&&onChange();});
+  }
   return {get bpm(){return +tempo.value}};
 }
 
-function miniHTML(def){const m=patFrom(def);let h='<div class="mini">';
-  for(let i=0;i<16;i++){const p=PARTS.find(p=>m[p.id][i]);h+=`<b style="${p?'background:'+p.color:''}"></b>`;}return h+'</div>';}
+function miniHTML(b){let h='';
+  if(b.p&&has('beats')){const m=patFrom(b.p);h+='<div class="mini">';
+    for(let i=0;i<16;i++){const p=PARTS.find(p=>m[p.id][i]);h+=`<b style="${p?'background:'+p.color:''}"></b>`;}h+='</div>';}
+  if(b.bass&&has('bass')){h+='<div class="mini">';b.bass.notes.forEach(n=>h+=`<b style="${n?'background:var(--bass)':''}"></b>`);h+='</div>';}
+  return h;}
+
+function setupBar(){
+  return `<div class="setup"><span class="note">Моя установка:</span>${SETUPS.map(s=>`<button class="chip${s.id===SETUP?' on':''}" ${s.soon?'disabled':''} data-setup="${s.id}">${s.label}${s.soon?' <small>скоро</small>':''}</button>`).join('')}</div>`;
+}
+function bindSetup(rerender){app.querySelectorAll('[data-setup]').forEach(x=>x.onclick=()=>{if(x.disabled)return;SETUP=x.dataset.setup;
+  try{localStorage.setItem('setup',SETUP)}catch(e){};filter='Все';rerender();});}
 
 let filter='Все';
+function visible(){return BEATS.filter(b=>machinesOf(b).some(has));}
 function pageLib(){
-  const genres=['Все',...new Set(BEATS.map(b=>b.genre))];
-  const list=BEATS.filter(b=>filter==='Все'||b.genre===filter);
-  app.innerHTML=`<h1>Биты для volca beats</h1>
-  <p class="lead">Каждый бит — сетка 16 шагов, как на самой машинке, пошаговый рецепт по кнопкам и прослушивание прямо в браузере. Набрали, понравилось — сохранили в ячейку.</p>
+  const vis=visible();
+  const genres=['Все',...new Set(vis.map(b=>b.genre))];
+  const list=vis.filter(b=>filter==='Все'||b.genre===filter);
+  const title=has('beats')&&has('bass')?'Биты и бас-линии':has('bass')?'Бас-линии для volca bass':'Биты для volca beats';
+  app.innerHTML=`${setupBar()}<h1>${title}</h1>
+  <p class="lead">Сетка 16 шагов, как на самой машинке, пошаговый рецепт по кнопкам и прослушивание прямо в браузере. Набрали, понравилось — сохранили в ячейку.</p>
   <div class="filters">${genres.map(g=>`<button class="${g===filter?'on':''}" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>
   <div class="cards">${list.map(b=>`<a class="card" href="#/beat/${b.slug}"><h3>${esc(b.title)}</h3>
-    <div class="meta">${b.by?esc(b.by)+' · ':''}${b.genre} · ${b.bpm} BPM</div>${miniHTML(b.p)}
-    <div class="tags">${b.checked?'<span class="tag ok">✓ проверено на volca</span>':''}</div></a>`).join('')}</div>`;
+    <div class="meta">${b.by?esc(b.by)+' · ':''}${b.genre} · ${b.bpm} BPM</div>${miniHTML(b)}
+    <div class="tags">${b.bass&&b.p&&has('beats')&&has('bass')?'<span class="tag">🥁+🎸 связка</span>':b.bass&&has('bass')?'<span class="tag">🎸 есть бас</span>':''}${b.checked?'<span class="tag ok">✓ проверено на volca</span>':''}</div></a>`).join('')}</div>`;
   app.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>{filter=x.dataset.g;pageLib();});
+  bindSetup(pageLib);
 }
+
+function tabsHTML(tabs){return `<div class="tabs">${tabs.map((t,i)=>`<button class="tab${i?'':' on'}" data-tab="${i}">${t[0]}</button>`).join('')}</div><div data-tabbody></div>`;}
+function bindTabs(root,tabs){const body=root.querySelector('[data-tabbody]');const show=i=>{body.innerHTML=tabs[i][1]();
+  root.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',+x.dataset.tab===i));};
+  root.querySelectorAll('[data-tab]').forEach(x=>x.onclick=()=>show(+x.dataset.tab));show(0);return show;}
 
 function pageBeat(slug){
   const b=BEATS.find(x=>x.slug===slug);if(!b){pageLib();return;}
-  const m=patFrom(b.p);
-  app.innerHTML=`<a class="back" href="#/">← все биты</a><h1>${esc(b.title)}</h1>
-   <p class="lead">${b.by?'<b>'+esc(b.by)+'</b> · ':''}${b.genre} · ${b.bpm} BPM ${b.checked?' · <span style="color:var(--ok)">✓ проверено на volca</span>':''}<br>${esc(b.about)}</p>
+  const sBeats=!!b.p&&has('beats'), sBass=!!b.bass&&has('bass');
+  if(!sBeats&&!sBass){app.innerHTML=`${setupBar()}<h1>${esc(b.title)}</h1><p class="lead">Этот бит для ${machinesOf(b).join(' + ')} — переключите установку выше.</p>`;bindSetup(()=>pageBeat(slug));return;}
+  const song={m:patFrom(b.p),bass:b.bass?JSON.parse(JSON.stringify(b.bass)):null};
+  const both=sBeats&&sBass;
+  const sound=[...(sBeats?b.sound:[]),...(sBass?(b.bassSound||[]).map(s=>'Бас: '+s):[])];
+  app.innerHTML=`${setupBar()}<a class="back" href="#/">← все</a><h1>${esc(b.title)}</h1>
+   <p class="lead">${b.by?'<b>'+esc(b.by)+'</b> · ':''}${b.genre} · ${b.bpm} BPM ${b.checked&&sBeats?' · <span style="color:var(--ok)">✓ проверено на volca</span>':''}<br>${esc(sBeats?b.about:'')} ${sBass&&b.bassAbout?esc(b.bassAbout):''}</p>
    <div class="panel" id="pl"></div>
    <div class="two" style="margin-top:12px">
-     <div class="panel"><h3 style="margin-top:0">Как набрать на volca</h3><div id="rc"></div></div>
-     <div class="panel"><h3 style="margin-top:0">🎛 Звук</h3>${b.sound.length?'<ul>'+b.sound.map(s=>`<li>${esc(s)}</li>`).join('')+'</ul>':'<p class="note">Ручки — по вкусу.</p>'}
-       <h3>🔥 Фишка</h3><p>${esc(b.trick)}</p>
-       <p><a href="#/make/${encode(m,b.bpm)}">Открыть в конструкторе →</a></p></div>
+     <div class="panel" id="rcp"><h3 style="margin-top:0">Как набрать</h3></div>
+     <div class="panel"><h3 style="margin-top:0">🎛 Звук</h3>${sound.length?'<ul>'+sound.map(s=>`<li>${esc(s)}</li>`).join('')+'</ul>':'<p class="note">Ручки — по вкусу.</p>'}
+       ${sBeats?`<h3>🔥 Фишка</h3><p>${esc(b.trick)}</p>`:''}
+       <p><a href="#/make/${encode(song.m,b.bpm,sBass?song.bass:null)}">Открыть в конструкторе →</a></p></div>
    </div>`;
-  const rc=app.querySelector('#rc');
-  const pl=playerBlock(app.querySelector('#pl'),m,b.bpm,{onChange:()=>rc.innerHTML=recipe(m,pl.bpm)});
-  rc.innerHTML=recipe(m,b.bpm);
+  const rcp=app.querySelector('#rcp');
+  const tabs=[];if(sBeats)tabs.push(['🥁 beats',()=>recipeBeats(song.m,pl.bpm,both)]);if(sBass)tabs.push(['🎸 bass',()=>recipeBass(song.bass,pl.bpm,both)]);if(both)tabs.push(['🔌 соединить',recipeSync]);
+  rcp.insertAdjacentHTML('beforeend',tabsHTML(tabs));
+  let cur=0;const pl=player(app.querySelector('#pl'),song,b.bpm,{showBeats:sBeats,showBass:sBass,onChange:()=>show(cur)});
+  const show0=bindTabs(rcp,tabs);const show=i=>{cur=i;show0(i);};
+  rcp.querySelectorAll('[data-tab]').forEach(x=>x.addEventListener('click',()=>cur=+x.dataset.tab));
+  bindSetup(()=>pageBeat(slug));
 }
 
 function pageMake(code){
-  const d=decode(code)||{m:emptyPat(),bpm:120};
-  app.innerHTML=`<h1>Конструктор</h1>
-   <p class="lead">Собирайте свой бит: нажимайте на клетки, слушайте, а рецепт для volca пишется сам. Ссылкой можно поделиться — по ней откроется ровно этот бит.</p>
+  const d=decode(code)||{m:emptyPat(),bpm:120,bass:null};
+  if(!d.bass)d.bass=emptyBass();
+  const sBeats=has('beats'), sBass=has('bass'), both=sBeats&&sBass;
+  app.innerHTML=`${setupBar()}<h1>Конструктор</h1>
+   <p class="lead">Собирайте свой ${sBass&&!sBeats?'бас':'бит'}: нажимайте на клетки, слушайте, а рецепт пишется сам. Ссылкой можно поделиться — по ней откроется ровно это.${sBass?' В басу: клик по клетке — нота, повторный — убрать; строка slide — связные ноты.':''}</p>
    <div class="panel" id="pl"></div>
    <div class="controls"><button class="btn ghost" data-clear>Очистить</button></div>
-   <div class="panel"><h3 style="margin-top:0">Ссылка на ваш бит</h3><div class="share"><input readonly id="lnk"><button class="btn ghost" data-copy>Копировать</button></div></div>
-   <div class="panel" style="margin-top:12px"><h3 style="margin-top:0">Как набрать на volca</h3><div id="rc"></div></div>`;
-  const rc=app.querySelector('#rc'), lnk=app.querySelector('#lnk');
-  const upd=()=>{const c=encode(d.m,pl.bpm);history.replaceState(null,'','#/make/'+c);lnk.value=location.href;rc.innerHTML=recipe(d.m,pl.bpm);};
-  const pl=playerBlock(app.querySelector('#pl'),d.m,d.bpm,{onChange:upd});
-  app.querySelector('[data-clear]').onclick=()=>{Seq.stop();d.m=emptyPat();pageMake(encode(d.m,pl.bpm));};
+   <div class="panel"><h3 style="margin-top:0">Ссылка</h3><div class="share"><input readonly id="lnk"><button class="btn ghost" data-copy>Копировать</button></div></div>
+   <div class="panel" style="margin-top:12px" id="rcp"><h3 style="margin-top:0">Как набрать</h3></div>`;
+  const rcp=app.querySelector('#rcp'), lnk=app.querySelector('#lnk');
+  const tabs=[];if(sBeats)tabs.push(['🥁 beats',()=>recipeBeats(d.m,pl.bpm,both)]);if(sBass)tabs.push(['🎸 bass',()=>recipeBass(d.bass,pl.bpm,both)]);if(both)tabs.push(['🔌 соединить',recipeSync]);
+  rcp.insertAdjacentHTML('beforeend',tabsHTML(tabs));
+  let cur=0;
+  const upd=()=>{const c=encode(d.m,pl.bpm,sBass?d.bass:null);history.replaceState(null,'','#/make/'+c);lnk.value=location.href;show(cur);};
+  const pl=player(app.querySelector('#pl'),d,d.bpm,{showBeats:sBeats,showBass:sBass,fullBass:true,onChange:upd});
+  const show0=bindTabs(rcp,tabs);const show=i=>{cur=i;show0(i);};
+  rcp.querySelectorAll('[data-tab]').forEach(x=>x.addEventListener('click',()=>cur=+x.dataset.tab));
+  app.querySelector('[data-clear]').onclick=()=>{Seq.stop();pageMake(encode(emptyPat(),pl.bpm,sBass?emptyBass():null));};
   app.querySelector('[data-copy]').onclick=e=>{lnk.select();try{navigator.clipboard.writeText(lnk.value)}catch(x){document.execCommand('copy')}e.target.textContent='Скопировано ✓';};
+  bindSetup(()=>pageMake(encode(d.m,pl.bpm,d.bass)));
   upd();
 }
 
 function pageHelp(){
-  app.innerHTML=`<h1>Шпаргалка по кнопкам</h1>
-  <p class="lead">Всё самое нужное на одной странице. Мелкая подпись под кнопкой — это её функция вместе с <kbd>FUNC</kbd>.</p>
+  const beatsHelp=`<h2>🥁 volca beats</h2>
   <div class="two">
   <div class="panel"><h3 style="margin-top:0">Главная идея</h3>
    <p>16 кнопок внизу — это 16 шагов одного такта: 4 доли по 4 шага. Для каждого звука отмечаете шаги, на которых он звучит, а секвенсер крутит такт по кругу.</p>
@@ -344,22 +515,53 @@ function pageHelp(){
   </table>
   <div class="warn">В русском руководстве опечатка: «стереть всё» — это <kbd>16</kbd>, а не 15. Проверено на машинке.</div></div>
   </div>
-  <h2>Сыграть руками и записать</h2>
+  <h3>Сыграть руками и записать</h3>
   <div class="panel"><ol class="steps">
    <li>Выключить <kbd>STEP MODE</kbd> — теперь кнопки 1–10 работают как пэды-барабаны.</li>
    <li>Запись: <kbd>●</kbd> (мигает) → <kbd>▶</kbd> → играйте, удары встанут по сетке.</li>
   </ol></div>
-  <h2>Запись движений ручек (Motion)</h2>
-  <div class="panel"><p>Записываются только три ручки: <b>STUTTER TIME</b>, <b>STUTTER DEPTH</b> и <b>PCM SPEED</b>. Ручки бочки, малого и других аналоговых партий не пишутся — они просто стоят, как поставили.</p>
+  <h3>Запись движений ручек (Motion)</h3>
+  <div class="panel"><p>Записываются только три ручки: <b>STUTTER TIME</b>, <b>STUTTER DEPTH</b> и <b>PCM SPEED</b>. Ручки бочки, малого и других аналоговых партий не пишутся.</p>
   <ol class="steps">
    <li><kbd>FUNC</kbd> + <kbd>11</kbd> — запись движений STUTTER; <kbd>FUNC</kbd> + <kbd>12</kbd> — PCM SPEED (сначала выберите партию 7–10).</li>
    <li><kbd>▶</kbd> → <kbd>●</kbd> → крутите ручку.</li>
    <li>Пишется ровно один круг такта с того шага, где начали крутить, потом запись выключается сама.</li>
    <li>Не забудьте сохранить паттерн в ячейку.</li>
   </ol><p class="note">Нужно ли жать <kbd>●</kbd> или хватает FUNC + 11/12, из руководства до конца не ясно — пробуйте оба варианта.</p></div>
-  <h2>Память</h2>
-  <div class="panel"><p>Ячеек всего <b>8</b>, выгрузки паттернов на компьютер у volca beats нет. Поэтому храните любимые биты здесь, а в машинке — только текущие.</p>
+  <h3>Память</h3>
+  <div class="panel"><p>Ячеек всего <b>8</b>, выгрузки паттернов на компьютер у volca beats нет. Храните любимые биты здесь, а в машинке — только текущие.</p>
   <div class="warn">Вернуть заводские биты: выключить volca, зажать <kbd>FUNC</kbd> + <kbd>MEMORY</kbd> и включить → на экране «LdPr» → подтвердить. <b>Это сотрёт ВСЕ ваши сохранённые биты.</b></div></div>`;
+  const bassHelp=`<h2>🎸 volca bass</h2>
+  <div class="two">
+  <div class="panel"><h3 style="margin-top:0">Как устроен</h3>
+   <p>Аналоговый басовый синтезатор: <b>3 генератора</b> (VCO1–3, пила или квадрат) → фильтр <b>CUTOFF / PEAK</b> → огибающая → громкость. Кнопки 1–16 — и шаги, и клавиатура.</p>
+   <table>
+    <tr><td>Все VCO одной линией</td><td><kbd>FUNC</kbd> + <kbd>3</kbd></td></tr>
+    <tr><td>VCO1+2 вместе, VCO3 отдельно</td><td><kbd>FUNC</kbd> + <kbd>2</kbd></td></tr>
+    <tr><td>Три независимые линии</td><td><kbd>FUNC</kbd> + <kbd>1</kbd></td></tr>
+    <tr><td>Форма волны VCO1/2/3</td><td><kbd>FUNC</kbd> + <kbd>8</kbd>/<kbd>9</kbd>/<kbd>10</kbd> (горит = квадрат)</td></tr>
+    <tr><td>LFO на громкость / высоту / фильтр</td><td><kbd>FUNC</kbd> + <kbd>4</kbd>/<kbd>5</kbd>/<kbd>6</kbd></td></tr>
+    <tr><td>Высота каждого VCO</td><td>ручки <kbd>PITCH 1–3</kbd> (±1 октава)</td></tr>
+   </table></div>
+  <div class="panel"><h3 style="margin-top:0">Секвенсер</h3><table>
+    <tr><td>Пошаговая запись</td><td><kbd>FUNC</kbd> + <kbd>REC</kbd> → ноты по порядку; <kbd>REC</kbd> — пустой шаг; <kbd>FUNC</kbd> — выход</td></tr>
+    <tr><td>Живая запись</td><td><kbd>REC</kbd> → <kbd>▶</kbd> → играйте</td></tr>
+    <tr><td>Вкл/выкл шаги</td><td><kbd>STEP MODE</kbd> → <kbd>1–16</kbd></td></tr>
+    <tr><td>Slide</td><td><kbd>FUNC</kbd> + <kbd>STEP MODE</kbd> → шаги</td></tr>
+    <tr><td>Снять все slide</td><td><kbd>FUNC</kbd> + <kbd>13</kbd></td></tr>
+    <tr><td>Пропускать шаги</td><td><kbd>FUNC</kbd> + <kbd>▶</kbd> → шаги, выход <kbd>FUNC</kbd></td></tr>
+    <tr><td>Заглушить VCO</td><td><kbd>FUNC</kbd> + <kbd>VCO1–3</kbd></td></tr>
+    <tr><td>Стереть VCO / всё</td><td><kbd>FUNC</kbd> + <kbd>15</kbd> / <kbd>16</kbd> (повтор сразу — отмена)</td></tr>
+    <tr><td>Сохранить / загрузить</td><td><kbd>FUNC</kbd> + <kbd>MEMORY</kbd> → <kbd>1–8</kbd> / <kbd>MEMORY</kbd> → <kbd>1–8</kbd></td></tr>
+   </table>
+   <div class="warn">Сброс к заводским: включить с зажатыми <kbd>FUNC</kbd> + <kbd>MEMORY</kbd> → «LdPr» → <kbd>REC</kbd>. Сотрёт все ваши линии.</div></div>
+  </div>
+  <h3>🔌 Связка beats + bass</h3><div class="panel">${recipeSync()}</div>
+  <p class="note">По официальному руководству KORG volca bass. На живой машинке пока не проверяли.</p>`;
+  app.innerHTML=`${setupBar()}<h1>Шпаргалка по кнопкам</h1>
+  <p class="lead">Всё самое нужное на одной странице. Мелкая подпись под кнопкой — это её функция вместе с <kbd>FUNC</kbd>.</p>
+  ${has('beats')?beatsHelp:''}${has('bass')?bassHelp:''}`;
+  bindSetup(pageHelp);
 }
 
 function route(){
