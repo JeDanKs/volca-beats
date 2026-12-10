@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volca Beats — библиотека битов</title>
+<meta name="description" content="Биты для KORG volca beats по шагам: сетка 16 шагов, прослушивание в браузере, конструктор и шпаргалка по кнопкам.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23151515'/%3E%3Ccircle cx='5' cy='8' r='2.2' fill='%23ff5a1f'/%3E%3Ccircle cx='11' cy='8' r='2.2' fill='%23555'/%3E%3C/svg%3E">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0f0f10; --panel:#19191b; --panel2:#222225; --line:#2e2e32;
+  --text:#ececec; --muted:#9a9aa1; --accent:#ff5a1f; --led:#ff3b1f; --ok:#3ecf8e;
+  --radius:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+a{color:var(--accent)}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px 48px}
+header{position:sticky;top:0;z-index:5;background:rgba(15,15,16,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.hdr{max-width:980px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{font-weight:800;letter-spacing:.5px;display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--text)}
+.logo i{width:12px;height:12px;border-radius:50%;background:var(--led);box-shadow:0 0 10px var(--led)}
+nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav a{color:var(--muted);text-decoration:none;padding:6px 12px;border-radius:999px;font-size:15px}
+nav a.on{background:var(--panel2);color:var(--text)}
+h1{font-size:clamp(26px,5vw,38px);margin:28px 0 6px;line-height:1.15}
+h2{font-size:22px;margin:28px 0 10px}
+h3{font-size:17px;margin:18px 0 6px}
+.lead{color:var(--muted);margin:0 0 18px;max-width:680px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;cursor:pointer;
+  text-decoration:none;color:inherit;display:block;transition:border-color .15s}
+.card:hover{border-color:#4a4a50}
+.card h3{margin:0 0 2px}
+.card .meta{color:var(--muted);font-size:14px}
+.mini{display:grid;grid-template-columns:repeat(16,1fr);gap:2px;margin-top:10px}
+.mini b{height:5px;border-radius:1px;background:#2a2a2e}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--panel2);color:var(--muted)}
+.tag.ok{color:var(--ok)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.filters button{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:5px 12px;font:inherit;font-size:14px;cursor:pointer}
+.filters button.on{color:var(--text);border-color:var(--accent)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+.btn{background:var(--accent);color:#111;border:0;border-radius:999px;padding:9px 18px;font:inherit;font-weight:700;cursor:pointer;min-width:118px}
+.btn.ghost{background:var(--panel2);color:var(--text);font-weight:500;min-width:0}
+.tempo{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.tempo input{width:150px;accent-color:var(--accent)}
+.tempo b{color:var(--text);min-width:34px;display:inline-block}
+.gridwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+.grid{display:grid;grid-template-columns:86px repeat(16,minmax(22px,1fr));gap:3px;min-width:470px}
+.lbl{font-size:12px;color:var(--muted);display:flex;flex-direction:column;justify-content:center;line-height:1.15;cursor:pointer;user-select:none}
+.lbl b{color:var(--text);font-size:13px}
+.num{font-size:11px;color:#6d6d73;text-align:center}
+.cell{aspect-ratio:1/1;border-radius:4px;background:#26262a;border:1px solid #303035;cursor:pointer;padding:0}
+.cell.q{margin-left:0}
+.cell.g{background:#2d2d32}
+.cell.on{border-color:transparent}
+.cell.now{outline:2px solid #fff;outline-offset:-2px}
+.num.now{color:#fff;font-weight:700}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{position:relative;padding:8px 0 8px 40px;border-bottom:1px solid var(--line)}
+.steps li:last-child{border-bottom:0}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:8px;width:26px;height:26px;border-radius:50%;
+  background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
+kbd{background:#2b2b30;border:1px solid #3a3a40;border-bottom-width:2px;border-radius:5px;padding:0 6px;font:600 13px/1.6 ui-monospace,Consolas,monospace;white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:720px){.two{grid-template-columns:1fr}}
+.note{color:var(--muted);font-size:14px}
+.warn{border-left:3px solid var(--accent);padding:8px 12px;background:var(--panel);border-radius:0 8px 8px 0;margin:12px 0;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:500}
+.back{display:inline-block;margin-top:18px;color:var(--muted);text-decoration:none}
+.share{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.share input{flex:1;min-width:200px;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px;font:13px ui-monospace,Consolas,monospace}
+@media (max-width:540px){
+  .panel{padding:10px}
+  .grid{grid-template-columns:48px repeat(16,minmax(12px,1fr));gap:2px;min-width:0}
+  .lbl{font-size:0}.lbl b{font-size:9.5px;white-space:nowrap;letter-spacing:-.2px}.lbl .sw{display:none}
+  .num{font-size:9px}.cell{border-radius:3px}
+  .tempo input{width:110px}
+}
+footer{color:#66666c;font-size:13px;margin-top:40px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<header><div class="hdr">
+  <a class="logo" href="#/"><i></i>volca&nbsp;beats · биты</a>
+  <nav>
+    <a href="#/" data-nav="lib">Биты</a>
+    <a href="#/make" data-nav="make">Конструктор</a>
+    <a href="#/help" data-nav="help">Шпаргалка</a>
+  </nav>
+</div></header>
+<main class="wrap" id="app"></main>
+<div class="wrap"><footer>
+  Неофициальный сайт любителей KORG volca beats. Звук в браузере — простая имитация, на самой volca бит звучит иначе (и лучше 😉).
+  Ритмы «по мотивам» записаны по памяти и на слух — если нашли ошибку, напишите нам.
+</footer></div>
+
+<script>
+// ---------- Партии volca beats (кнопки 1–10) ----------
+const PARTS = [
+  {id:'kick',  n:1,  name:'KICK',    ru:'бочка',            color:'#ff5a1f'},
+  {id:'snare', n:2,  name:'SNARE',   ru:'малый',            color:'#ffc53d'},
+  {id:'lotom', n:3,  name:'LO TOM',  ru:'низкий том',       color:'#c9894a'},
+  {id:'hitom', n:4,  name:'HI TOM',  ru:'высокий том',      color:'#e0a868'},
+  {id:'chat',  n:5,  name:'CL HAT',  ru:'закрытый хэт',     color:'#4fc3f7'},
+  {id:'ohat',  n:6,  name:'OP HAT',  ru:'открытый хэт',     color:'#2f8fd8'},
+  {id:'clap',  n:7,  name:'CLAP',    ru:'хлопок',           color:'#e85dbb'},
+  {id:'claves',n:8,  name:'CLAVES',  ru:'клаве',            color:'#a77bff'},
+  {id:'agogo', n:9,  name:'AGOGO',   ru:'агого',            color:'#3ecf8e'},
+  {id:'crash', n:10, name:'CRASH',   ru:'тарелка',          color:'#cfd8dc'},
+];
+const odd=[1,3,5,7,9,11,13,15], even=[2,4,6,8,10,12,14,16], quarters=[1,5,9,13], offb=[3,7,11,15];
+
+// ---------- Библиотека ----------
+const BEATS = [
+  {slug:'pervyy-bit', title:'Первый бит', genre:'Основы', bpm:110,
+   about:'Самый простой ровный бит — с него удобно начать: бочка на каждую долю, малый на «два» и «четыре», хэт между ударами.',
+   p:{kick:quarters, snare:[5,13], chat:offb},
+   sound:['Ничего крутить не обязательно — просто послушайте, как складываются три партии.'],
+   trick:'Попробуйте на ходу добавить хэт на все нечётные шаги — бит сразу станет «плотнее».'},
+  {slug:'we-will-rock-you', title:'We Will Rock You', by:'Queen', genre:'Рок', bpm:80, checked:true,
+   about:'«Топ-топ-хлоп». Бочка изображает топот, хлопок — хлопок ладонями.',
+   p:{kick:[1,3,9,11], clap:[5,13]},
+   sound:['Бочка: DECAY вправо — топот гулче.'],
+   trick:'Это первый бит, который проверен на живой volca: «Круто, получилось и сохранили».'},
+  {slug:'billie-jean', title:'Billie Jean', by:'Michael Jackson', genre:'Поп', bpm:117,
+   about:'Знаменитый сухой ровный грув: бочка, малый и хэт восьмыми.',
+   p:{kick:[1,9], snare:[5,13], chat:odd, clap:[5,13]},
+   sound:['Хэт: CLOSED DECAY влево — короче и суше.','Малый: SNAPPY вправо — звонче.','Бочка: DECAY чуть влево — плотнее.'],
+   trick:'Хлопок на 5 и 13 добавляйте прямо по ходу — он ложится поверх малого.'},
+  {slug:'another-one-bites-the-dust', title:'Another One Bites the Dust', by:'Queen', genre:'Рок', bpm:110,
+   about:'Бочка «бум-бум-бум-бум» на каждую долю, сухой малый. Главное в песне — бас-рифф, его volca beats не сыграет, но кач узнаётся.',
+   p:{kick:quarters, snare:[5,13], chat:[1,3,5,7,9,11,13], ohat:[15]},
+   sound:['Бочка: DECAY вправо — плотнее.','Малый: SNAPPY чуть влево — суше.'],
+   trick:'Открытый хэт на 15 даёт «тсссс» перед новым тактом.'},
+  {slug:'hip-hop', title:'Хип-хоп', genre:'Хип-хоп', bpm:90,
+   about:'Классический ломаный хип-хоп: бочка «спотыкается» на 8 и 11.',
+   p:{kick:[1,8,11], snare:[5,13], chat:odd},
+   sound:['Бочка: PITCH чуть влево, DECAY вправо — «жирнее».'],
+   trick:'Поставьте темп 85–95 и включите STUTTER на малом в конце фразы.'},
+  {slug:'techno', title:'Техно', genre:'Техно', bpm:128,
+   about:'«Четыре в пол», хлопок на два и четыре, открытый хэт между ударами и закрытый — на каждом чётном шаге.',
+   p:{kick:quarters, clap:[5,13], ohat:offb, chat:even},
+   sound:['Бочка: CLICK вправо — «пробивает».'],
+   trick:'Через MUTE убирайте и возвращайте хэты — это и есть «развитие» в техно.'},
+  {slug:'house', title:'Хаус классика', genre:'Хаус', bpm:124,
+   about:'Чикагский хаус 90-х: ровная мягкая бочка, «тсс» открытого хэта между ударами и латинские клаве для грува.',
+   p:{kick:quarters, clap:[5,13], ohat:offb, chat:even, claves:[4,7,12]},
+   sound:['Бочка: DECAY вправо, CLICK поменьше — круглая и мягкая.','Открытый хэт: OPEN DECAY чуть вправо — «шипит».','Хлопок: PCM SPEED чуть влево — толще.'],
+   trick:'Дроп: в середине игры MUTE → 1 (бочка пропала) → через такт верните её.'},
+  {slug:'drum-n-bass', title:'Drum’n’bass тяжёлый', genre:'DnB', bpm:172,
+   about:'Быстрый «двухшаговый» рисунок: бочка запаздывает на шаг 11 — это сердце DnB.',
+   p:{kick:[1,11], snare:[5,8,13], chat:[1,3,4,5,7,9,11,12,13,15,16], crash:[1], lotom:[14,16]},
+   sound:['Бочка: PITCH влево, DECAY вправо, CLICK меньше — гудящий низ.','Малый: SNAPPY вправо — хлёсткий.','Тарелка: PCM SPEED влево — низкий тяжёлый «вжух».'],
+   trick:'Малый на шаге 8 — «призрачный» удар для пружины; не нравится — уберите. Сбивка томом на 14 и 16 + STUTTER на ходу.'},
+  {slug:'minimal-hawtin', title:'Минимал в духе раннего Ричи Хоутина', genre:'Техно', bpm:130,
+   about:'Сухо, минимально, гипнотично: щелчки клаве вместо малого и томы, которые крутятся по кругу. Рисунок «в духе», не копия трека.',
+   p:{kick:quarters, chat:offb, claves:[3,6,11,14], lotom:[8,15], hitom:[12]},
+   sound:['Всем партиям DECAY влево — короче и суше.','Бочка: CLICK вправо.','Клаве: PCM SPEED чуть вправо — «пластиковей».'],
+   trick:'Меняйте медленно: убирайте и возвращайте томы через MUTE раз в 8–16 тактов. Для «пулемёта» — малый на 13 и STUTTER.'},
+  {slug:'melodic-minimal-eulberg', title:'Мелодичный минимал в духе Доминика Ульберга', genre:'Техно', bpm:124,
+   about:'Мягкая круглая бочка и много мелких «природных» звуков — как капли и птички. Только ритмический каркас.',
+   p:{kick:quarters, clap:[13], ohat:offb, chat:[2,6,10,14,16], agogo:[4,10,15], claves:[7,12], hitom:[16]},
+   sound:['Бочка: DECAY вправо, CLICK влево — мягкая.','Открытый хэт: OPEN DECAY влево — короткий.','Агого и клаве: PCM SPEED вправо — «птичка» и «капли».'],
+   trick:'Запишите движение PCM SPEED на агого (см. «Шпаргалку» → запись движений): птичка будет «петь» на разной высоте.'},
+  {slug:'kach-3-3-2', title:'Кач 3+3+2', genre:'Латина', bpm:120,
+   about:'Свой бит, восстановлен по записи с телефона: удары группами по три шага — качает, а не марширует. Какой звук был на шаге 7, по записи точно не понять.',
+   p:{kick:[1,4,11,14], clap:[7]},
+   sound:[],
+   trick:'Добавьте хэт на все нечётные шаги и клаве на 4 и 12 — получится реггетон-подобный грув.'},
+];
+
+// ---------- Утилиты паттерна ----------
+const emptyPat = () => Object.fromEntries(PARTS.map(p=>[p.id, Array(16).fill(false)]));
+function patFrom(def){const m=emptyPat();for(const k in def)def[k].forEach(s=>m[k][s-1]=true);return m;}
+function encode(m,bpm){return PARTS.map(p=>{let v=0;m[p.id].forEach((on,i)=>{if(on)v|=1<<i});return v.toString(16).padStart(4,'0')}).join('')+'-'+bpm;}
+function decode(str){const [h,b]=(str||'').split('-');const m=emptyPat();
+  if(!/^[0-9a-f]{40}$/.test(h||''))return null;
+  PARTS.forEach((p,j)=>{const v=parseInt(h.substr(j*4,4),16);for(let i=0;i<16;i++)m[p.id][i]=!!(v&(1<<i));});
+  return {m,bpm:Math.min(300,Math.max(40,parseInt(b)||120))};}
+const stepsOf = arr => arr.map((on,i)=>on?i+1:0).filter(Boolean);
+
+// ---------- Звук (Web Audio, синтез) ----------
+let AC=null, noiseBuf=null, master=null;
+function audio(){
+  if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();
+    master=AC.createGain();master.gain.value=.8;
+    const comp=AC.createDynamicsCompressor();master.connect(comp);comp.connect(AC.destination);
+    noiseBuf=AC.createBuffer(1,AC.sampleRate*1.5,AC.sampleRate);
+    const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+  if(AC.state==='suspended')AC.resume();
+  return AC;
+}
+function env(t,peak,dec){const g=AC.createGain();g.gain.setValueAtTime(peak,t);g.gain.exponentialRampToValueAtTime(.0008,t+dec);g.connect(master);return g;}
+function tone(t,type,f0,f1,dec,peak,sweep){const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);
+  if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+(sweep||dec*.6));o.connect(env(t,peak,dec));o.start(t);o.stop(t+dec+.05);return o;}
+let ohatSrc=null;
+function noise(t,ftype,freq,dec,peak,q){const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();
+  f.type=ftype;f.frequency.value=freq;if(q)f.Q.value=q;s.connect(f);f.connect(env(t,peak,dec));s.start(t);s.stop(t+dec+.05);return s;}
+const VOICE={
+  kick:t=>tone(t,'sine',160,42,.45,1.1,.11),
+  snare:t=>{noise(t,'highpass',1400,.18,.55);tone(t,'triangle',210,150,.1,.4);},
+  lotom:t=>tone(t,'sine',140,82,.32,.75,.2),
+  hitom:t=>tone(t,'sine',220,150,.26,.65,.18),
+  chat:t=>{if(ohatSrc){try{ohatSrc.stop(t)}catch(e){} ohatSrc=null;} noise(t,'highpass',7500,.045,.32);},
+  ohat:t=>{ohatSrc=noise(t,'highpass',7000,.32,.28);},
+  clap:t=>{[0,.011,.022].forEach(d=>noise(t+d,'bandpass',1250,.02,.6,1.2));noise(t+.03,'bandpass',1250,.16,.45,1.2);},
+  claves:t=>tone(t,'sine',2500,0,.055,.45),
+  agogo:t=>{tone(t,'square',880,0,.14,.08);tone(t,'sine',880,0,.16,.25);},
+  crash:t=>noise(t,'highpass',4500,1.3,.28),
+};
+function preview(id){audio();VOICE[id](AC.currentTime+.01);}
+
+// ---------- Секвенсер ----------
+const Seq={m:null,bpm:120,playing:false,step:0,next:0,timer:null,q:[],onStep:null,
+  start(m,bpm,onStep){audio();this.stop();this.m=m;this.bpm=bpm;this.onStep=onStep;this.playing=true;this.step=0;this.next=AC.currentTime+.06;this.q=[];
+    this.timer=setInterval(()=>this.tick(),25);this.raf();},
+  stop(){this.playing=false;clearInterval(this.timer);this.timer=null;this.q=[];if(this.onStep)this.onStep(-1);},
+  tick(){const dur=60/this.bpm/4;
+    while(this.next<AC.currentTime+.12){
+      PARTS.forEach(p=>{if(this.m[p.id][this.step])VOICE[p.id](this.next);});
+      this.q.push({s:this.step,t:this.next});this.next+=dur;this.step=(this.step+1)%16;}},
+  raf(){if(!this.playing)return;let cur=null;while(this.q.length&&this.q[0].t<=AC.currentTime){cur=this.q.shift().s;}
+    if(cur!==null&&this.onStep)this.onStep(cur);requestAnimationFrame(()=>this.raf());}
+};
+
+// ---------- Отрисовка ----------
+const app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function gridHTML(){
+  let h='<div class="gridwrap"><div class="grid"><div></div>';
+  for(let i=1;i<=16;i++)h+=`<div class="num" data-n="${i-1}">${i}</div>`;
+  PARTS.forEach(p=>{
+    h+=`<div class="lbl" data-prev="${p.id}" title="Послушать звук"><b><span class="sw" style="background:${p.color}"></span>${p.n} ${p.name}</b>${p.ru}</div>`;
+    for(let i=0;i<16;i++)h+=`<button class="cell${Math.floor(i/4)%2?' g':''}" data-p="${p.id}" data-i="${i}" aria-label="${p.name} шаг ${i+1}"></button>`;
+  });
+  return h+'</div></div>';
+}
+function paintGrid(root,m){root.querySelectorAll('.cell').forEach(c=>{const p=PARTS.find(x=>x.id===c.dataset.p);const on=m[p.id][+c.dataset.i];
+  c.classList.toggle('on',on);c.style.background=on?p.color:'';});}
+function playhead(root,s){root.querySelectorAll('.now').forEach(e=>e.classList.remove('now'));if(s<0)return;
+  root.querySelectorAll(`.cell[data-i="${s}"],.num[data-n="${s}"]`).forEach(e=>e.classList.add('now'));}
+
+function recipe(m,bpm){
+  const li=['Остановить воспроизведение: <kbd>▶</kbd>.','Стереть паттерн: зажать <kbd>FUNC</kbd> + <kbd>16</kbd>.','Включить <kbd>STEP MODE</kbd> (кнопка горит) — теперь кнопки 1–16 это шаги.'];
+  PARTS.forEach(p=>{const s=stepsOf(m[p.id]);if(s.length)li.push(`<span class="sw" style="background:${p.color}"></span><b>${p.ru[0].toUpperCase()+p.ru.slice(1)}</b>: <kbd>FUNC</kbd> + <kbd>${p.n}</kbd> → шаги <b>${s.join(', ')}</b>`);});
+  li.push(`<kbd>▶</kbd> и ручка <kbd>TEMPO</kbd> ≈ <b>${bpm}</b>.`);
+  li.push('Сохранить: <kbd>▶</kbd> стоп → зажать <kbd>FUNC</kbd> + <kbd>MEMORY</kbd> → номер ячейки <kbd>1–8</kbd>.');
+  return '<ol class="steps">'+li.map(x=>`<li>${x}</li>`).join('')+'</ol>';
+}
+
+function playerBlock(root,m,bpm,{editable=true,onChange}={}){
+  root.innerHTML=`<div class="controls"><button class="btn" data-play>▶ Слушать</button>
+    <label class="tempo">Темп <input type="range" min="60" max="200" value="${bpm}" data-tempo><b data-bpm>${bpm}</b></label>
+    ${editable?'<span class="note">Нажимайте на клетки — бит меняется на ходу</span>':''}</div>${gridHTML()}`;
+  paintGrid(root,m);
+  const btn=root.querySelector('[data-play]'), tempo=root.querySelector('[data-tempo]'), bv=root.querySelector('[data-bpm]');
+  const ph=s=>playhead(root,s);
+  btn.onclick=()=>{if(Seq.playing&&Seq.m===m){Seq.stop();btn.textContent='▶ Слушать';}else{Seq.start(m,+tempo.value,ph);document.querySelectorAll('[data-play]').forEach(b=>b.textContent='▶ Слушать');btn.textContent='■ Стоп';}};
+  tempo.oninput=()=>{bv.textContent=tempo.value;if(Seq.m===m)Seq.bpm=+tempo.value;onChange&&onChange();};
+  root.querySelectorAll('.lbl').forEach(l=>l.onclick=()=>preview(l.dataset.prev));
+  if(editable)root.querySelectorAll('.cell').forEach(c=>c.onclick=()=>{const a=m[c.dataset.p];a[+c.dataset.i]=!a[+c.dataset.i];
+    if(a[+c.dataset.i]&&!Seq.playing)preview(c.dataset.p);paintGrid(root,m);onChange&&onChange();});
+  return {get bpm(){return +tempo.value}};
+}
+
+function miniHTML(def){const m=patFrom(def);let h='<div class="mini">';
+  for(let i=0;i<16;i++){const p=PARTS.find(p=>m[p.id][i]);h+=`<b style="${p?'background:'+p.color:''}"></b>`;}return h+'</div>';}
+
+let filter='Все';
+function pageLib(){
+  const genres=['Все',...new Set(BEATS.map(b=>b.genre))];
+  const list=BEATS.filter(b=>filter==='Все'||b.genre===filter);
+  app.innerHTML=`<h1>Биты для volca beats</h1>
+  <p class="lead">Каждый бит — сетка 16 шагов, как на самой машинке, пошаговый рецепт по кнопкам и прослушивание прямо в браузере. Набрали, понравилось — сохранили в ячейку.</p>
+  <div class="filters">${genres.map(g=>`<button class="${g===filter?'on':''}" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>
+  <div class="cards">${list.map(b=>`<a class="card" href="#/beat/${b.slug}"><h3>${esc(b.title)}</h3>
+    <div class="meta">${b.by?esc(b.by)+' · ':''}${b.genre} · ${b.bpm} BPM</div>${miniHTML(b.p)}
+    <div class="tags">${b.checked?'<span class="tag ok">✓ проверено на volca</span>':''}</div></a>`).join('')}</div>`;
+  app.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>{filter=x.dataset.g;pageLib();});
+}
+
+function pageBeat(slug){
+  const b=BEATS.find(x=>x.slug===slug);if(!b){pageLib();return;}
+  const m=patFrom(b.p);
+  app.innerHTML=`<a class="back" href="#/">← все биты</a><h1>${esc(b.title)}</h1>
+   <p class="lead">${b.by?'<b>'+esc(b.by)+'</b> · ':''}${b.genre} · ${b.bpm} BPM ${b.checked?' · <span style="color:var(--ok)">✓ проверено на volca</span>':''}<br>${esc(b.about)}</p>
+   <div class="panel" id="pl"></div>
+   <div class="two" style="margin-top:12px">
+     <div class="panel"><h3 style="margin-top:0">Как набрать на volca</h3><div id="rc"></div></div>
+     <div class="panel"><h3 style="margin-top:0">🎛 Звук</h3>${b.sound.length?'<ul>'+b.sound.map(s=>`<li>${esc(s)}</li>`).join('')+'</ul>':'<p class="note">Ручки — по вкусу.</p>'}
+       <h3>🔥 Фишка</h3><p>${esc(b.trick)}</p>
+       <p><a href="#/make/${encode(m,b.bpm)}">Открыть в конструкторе →</a></p></div>
+   </div>`;
+  const rc=app.querySelector('#rc');
+  const pl=playerBlock(app.querySelector('#pl'),m,b.bpm,{onChange:()=>rc.innerHTML=recipe(m,pl.bpm)});
+  rc.innerHTML=recipe(m,b.bpm);
+}
+
+function pageMake(code){
+  const d=decode(code)||{m:emptyPat(),bpm:120};
+  app.innerHTML=`<h1>Конструктор</h1>
+   <p class="lead">Собирайте свой бит: нажимайте на клетки, слушайте, а рецепт для volca пишется сам. Ссылкой можно поделиться — по ней откроется ровно этот бит.</p>
+   <div class="panel" id="pl"></div>
+   <div class="controls"><button class="btn ghost" data-clear>Очистить</button></div>
+   <div class="panel"><h3 style="margin-top:0">Ссылка на ваш бит</h3><div class="share"><input readonly id="lnk"><button class="btn ghost" data-copy>Копировать</button></div></div>
+   <div class="panel" style="margin-top:12px"><h3 style="margin-top:0">Как набрать на volca</h3><div id="rc"></div></div>`;
+  const rc=app.querySelector('#rc'), lnk=app.querySelector('#lnk');
+  const upd=()=>{const c=encode(d.m,pl.bpm);history.replaceState(null,'','#/make/'+c);lnk.value=location.href;rc.innerHTML=recipe(d.m,pl.bpm);};
+  const pl=playerBlock(app.querySelector('#pl'),d.m,d.bpm,{onChange:upd});
+  app.querySelector('[data-clear]').onclick=()=>{Seq.stop();d.m=emptyPat();pageMake(encode(d.m,pl.bpm));};
+  app.querySelector('[data-copy]').onclick=e=>{lnk.select();try{navigator.clipboard.writeText(lnk.value)}catch(x){document.execCommand('copy')}e.target.textContent='Скопировано ✓';};
+  upd();
+}
+
+function pageHelp(){
+  app.innerHTML=`<h1>Шпаргалка по кнопкам</h1>
+  <p class="lead">Всё самое нужное на одной странице. Мелкая подпись под кнопкой — это её функция вместе с <kbd>FUNC</kbd>.</p>
+  <div class="two">
+  <div class="panel"><h3 style="margin-top:0">Главная идея</h3>
+   <p>16 кнопок внизу — это 16 шагов одного такта: 4 доли по 4 шага. Для каждого звука отмечаете шаги, на которых он звучит, а секвенсер крутит такт по кругу.</p>
+   <table>${PARTS.map(p=>`<tr><td><span class="sw" style="background:${p.color}"></span><kbd>${p.n}</kbd></td><td><b>${p.name}</b></td><td>${p.ru}</td></tr>`).join('')}</table>
+   <p class="note">7–10 — встроенные семплы (PCM). Ручка PCM SPEED меняет их высоту и скорость.</p></div>
+  <div class="panel"><h3 style="margin-top:0">Основные действия</h3><table>
+   <tr><td>Старт / стоп</td><td><kbd>▶</kbd></td></tr>
+   <tr><td>Режим шагов</td><td><kbd>STEP MODE</kbd> (горит)</td></tr>
+   <tr><td>Выбрать партию</td><td><kbd>FUNC</kbd> + <kbd>1–10</kbd></td></tr>
+   <tr><td>Стереть весь паттерн</td><td><kbd>FUNC</kbd> + <kbd>16</kbd></td></tr>
+   <tr><td>Стереть одну партию</td><td><kbd>FUNC</kbd> + <kbd>15</kbd></td></tr>
+   <tr><td>Сохранить в ячейку</td><td><kbd>FUNC</kbd> + <kbd>MEMORY</kbd> → <kbd>1–8</kbd></td></tr>
+   <tr><td>Загрузить ячейку</td><td><kbd>MEMORY</kbd> → <kbd>1–8</kbd></td></tr>
+   <tr><td>Заглушить партию</td><td><kbd>MUTE</kbd> → <kbd>1–10</kbd></td></tr>
+   <tr><td>Громкость партии</td><td>выбрать партию → <kbd>PART LEVEL</kbd></td></tr>
+   <tr><td>Дробь</td><td>ручки <kbd>STUTTER</kbd> TIME / DEPTH</td></tr>
+  </table>
+  <div class="warn">В русском руководстве опечатка: «стереть всё» — это <kbd>16</kbd>, а не 15. Проверено на машинке.</div></div>
+  </div>
+  <h2>Сыграть руками и записать</h2>
+  <div class="panel"><ol class="steps">
+   <li>Выключить <kbd>STEP MODE</kbd> — теперь кнопки 1–10 работают как пэды-барабаны.</li>
+   <li>Запись: <kbd>●</kbd> (мигает) → <kbd>▶</kbd> → играйте, удары встанут по сетке.</li>
+  </ol></div>
+  <h2>Запись движений ручек (Motion)</h2>
+  <div class="panel"><p>Записываются только три ручки: <b>STUTTER TIME</b>, <b>STUTTER DEPTH</b> и <b>PCM SPEED</b>. Ручки бочки, малого и других аналоговых партий не пишутся — они просто стоят, как поставили.</p>
+  <ol class="steps">
+   <li><kbd>FUNC</kbd> + <kbd>11</kbd> — запись движений STUTTER; <kbd>FUNC</kbd> + <kbd>12</kbd> — PCM SPEED (сначала выберите партию 7–10).</li>
+   <li><kbd>▶</kbd> → <kbd>●</kbd> → крутите ручку.</li>
+   <li>Пишется ровно один круг такта с того шага, где начали крутить, потом запись выключается сама.</li>
+   <li>Не забудьте сохранить паттерн в ячейку.</li>
+  </ol><p class="note">Нужно ли жать <kbd>●</kbd> или хватает FUNC + 11/12, из руководства до конца не ясно — пробуйте оба варианта.</p></div>
+  <h2>Память</h2>
+  <div class="panel"><p>Ячеек всего <b>8</b>, выгрузки паттернов на компьютер у volca beats нет. Поэтому храните любимые биты здесь, а в машинке — только текущие.</p>
+  <div class="warn">Вернуть заводские биты: выключить volca, зажать <kbd>FUNC</kbd> + <kbd>MEMORY</kbd> и включить → на экране «LdPr» → подтвердить. <b>Это сотрёт ВСЕ ваши сохранённые биты.</b></div></div>`;
+}
+
+function route(){
+  Seq.stop();
+  const h=location.hash.replace(/^#\/?/,'');const [a,b]=h.split('/');
+  document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('on',x.dataset.nav===(a==='make'?'make':a==='help'?'help':'lib')));
+  if(a==='beat')pageBeat(b);else if(a==='make')pageMake(b);else if(a==='help')pageHelp();else pageLib();
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>
