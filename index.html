@@ -76,6 +76,11 @@ table{border-collapse:collapse;width:100%;font-size:15px}
 td,th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
 th{color:var(--muted);font-weight:500}
 .back{display:inline-block;margin-top:18px;color:var(--muted);text-decoration:none}
+.cells input{width:100%;box-sizing:border-box;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
+.cells td{padding:4px 4px;vertical-align:middle}.cells td.n{width:34px;font-weight:700;text-align:center}.cells td.bpm{width:72px}.cells td.go{width:28px;text-align:center}
+.cells tr.empty input{opacity:.7}
+.cells td.nt{width:30%}@media(max-width:540px){.cells td.nt{display:none}.cells td.bpm{width:58px}}
+.save{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.save select{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px;font:inherit;font-size:14px}
 .share{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .share input{flex:1;min-width:200px;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px;font:13px ui-monospace,Consolas,monospace}
 @media (max-width:540px){
@@ -109,6 +114,7 @@ footer{color:#66666c;font-size:13px;margin-top:40px;border-top:1px solid var(--l
     <a href="#/" data-nav="lib">Биты</a>
     <a href="#/make" data-nav="make">Конструктор</a>
     <a href="#/help" data-nav="help">Шпаргалка</a>
+    <a href="#/cells" data-nav="cells">Мои ячейки</a>
   </nav>
 </div></header>
 <main class="wrap" id="app"></main>
@@ -607,10 +613,12 @@ function pageBeat(slug){
      <div class="panel"><h3 style="margin-top:0">🎛 Звук</h3>${sound.length?'<ul>'+sound.map(s=>`<li>${esc(s)}</li>`).join('')+'</ul>':'<p class="note">'+(sDrum?'Звуки drum — во вкладке «🎛 звук drum».':'Ручки — по вкусу.')+'</p>'}
        ${(sBeats||sDrum)&&b.trick&&!sDrum?`<h3>🔥 Фишка</h3><p>${esc(b.trick)}</p>`:''}${sDrum&&b.drumTrick?`<h3>🔥 Фишка</h3><p>${esc(b.drumTrick)}</p>`:''}
        <p><a href="#/make/${encode(song.m,b.bpm,sBass?song.bass:null,sDrum?song.dr:null)}">Открыть в конструкторе →</a></p></div>
-   </div>`;
+   </div>
+   <div class="panel" style="margin-top:12px">${[sBeats?'beats':'',sDrum?'drum':'',sBass?'bass':''].filter(Boolean).map(m=>saveBox(m)).join('')}</div>`;
   let refresh=()=>{};
   const pl=player(app.querySelector('#pl'),song,b.bpm,{showBeats:sBeats,showDrum:sDrum,showBass:sBass,onChange:()=>refresh()});
   refresh=mountRecipes(app.querySelector('#rcp'),recipeTabs(song,()=>pl.bpm,sBeats,sDrum,sBass));
+  bindSaveBoxes(app,()=>({t:b.title,bpm:pl.bpm,link:''}));
   bindSetup(()=>pageBeat(slug));
 }
 
@@ -623,7 +631,9 @@ function pageMake(code){
    <div class="panel" id="pl"></div>
    <div class="controls"><button class="btn ghost" data-clear>Очистить</button></div>
    <div class="panel"><h3 style="margin-top:0">Ссылка</h3><div class="share"><input readonly id="lnk"><button class="btn ghost" data-copy>Копировать</button></div></div>
-   <div class="panel" style="margin-top:12px" id="rcp"><h3 style="margin-top:0">Как набрать</h3></div>`;
+   <div class="panel" style="margin-top:12px" id="rcp"><h3 style="margin-top:0">Как набрать</h3></div>
+   <div class="panel" style="margin-top:12px"><div class="share" style="margin-bottom:8px"><span class="note">Название:</span><input id="myname" placeholder="Мой бит" style="font:inherit"></div>
+     ${[sBeats?'beats':'',sDrum?'drum':'',sBass?'bass':''].filter(Boolean).map(m=>saveBox(m)).join('')}</div>`;
   const lnk=app.querySelector('#lnk');
   let refresh=()=>{};
   const code_=()=>encode(d.m,pl.bpm,sBass?d.bass:null,sDrum?d.dr:null);
@@ -632,8 +642,49 @@ function pageMake(code){
   refresh=mountRecipes(app.querySelector('#rcp'),recipeTabs(d,()=>pl.bpm,sBeats,sDrum,sBass));
   app.querySelector('[data-clear]').onclick=()=>{Seq.stop();pageMake(encode(emptyPat(),pl.bpm,sBass?emptyBass():null,sDrum?emptyDrum():null));};
   app.querySelector('[data-copy]').onclick=e=>{lnk.select();try{navigator.clipboard.writeText(lnk.value)}catch(x){document.execCommand('copy')}e.target.textContent='Скопировано ✓';};
+  bindSaveBoxes(app,()=>({t:app.querySelector('#myname').value.trim()||'Мой бит',bpm:pl.bpm,link:'#/make/'+code_()}));
   bindSetup(()=>pageMake(encode(d.m,pl.bpm,d.bass,d.dr)));
   upd();
+}
+
+// ---------- Мои ячейки (только в этом браузере) ----------
+const CELLN={beats:8,drum:16,bass:8};
+const CELLNAME={beats:'volca beats — MEMORY 1–8',drum:'volca drum — программы 1–16 (LOAD PRG.)',bass:'volca bass — MEMORY 1–8'};
+function loadCells(){let c={};try{c=JSON.parse(localStorage.getItem('cells')||'{}')||{};}catch(e){}
+  for(const m in CELLN){if(!Array.isArray(c[m]))c[m]=[];for(let i=0;i<CELLN[m];i++)c[m][i]=Object.assign({t:'',bpm:'',note:'',link:''},c[m][i]||{});}return c;}
+function saveCells(c){try{localStorage.setItem('cells',JSON.stringify(c));return true;}catch(e){return false;}}
+const myMachines=()=>['beats','drum','bass'].filter(has);
+function cellsText(c){return myMachines().filter(m=>c[m].some(x=>x.t)).map(m=>CELLNAME[m]+'\n'+c[m].map((x,i)=>x.t?`${i+1}: ${x.t}${x.bpm?' — '+x.bpm+' BPM':''}${x.note?' ('+x.note+')':''}`:'').filter(Boolean).join('\n')).join('\n\n');}
+function saveBox(m,title,bpm,link){const c=loadCells();
+  return `<div class="save" data-savebox="${m}"><span class="note">📌 Сохранили в ${m}? Ячейка:</span><select>${c[m].map((x,i)=>`<option value="${i}">${i+1}${x.t?' — '+esc(x.t.slice(0,22)):' — свободна'}</option>`).join('')}</select>
+   <button class="btn ghost" data-saveto>Запомнить</button><span class="note" data-saved></span></div>`;}
+function bindSaveBoxes(root,getInfo){root.querySelectorAll('[data-savebox]').forEach(box=>{const m=box.dataset.savebox;
+  box.querySelector('[data-saveto]').onclick=()=>{const c=loadCells(),i=+box.querySelector('select').value,inf=getInfo();
+    const old=c[m][i].t;if(old&&old!==inf.t&&!confirm(`В ячейке ${i+1} записано «${old}». Заменить?`))return;
+    c[m][i]={t:inf.t,bpm:String(inf.bpm),note:c[m][i].note||'',link:inf.link||''};
+    box.querySelector('[data-saved]').textContent=saveCells(c)?`✓ ячейка ${i+1}, ${inf.bpm} BPM — см. «Мои ячейки»`:'Браузер не даёт сохранять 😕';
+    const o=box.querySelector(`option[value="${i}"]`);o.textContent=`${i+1} — ${inf.t.slice(0,22)}`;};});}
+function pageCells(){const c=loadCells();const titles=BEATS.map(b=>b.title);
+  const table=m=>`<div class="panel" style="margin-top:12px"><h3 style="margin-top:0">${CELLNAME[m]}</h3>
+   <table class="cells"><tr class="note"><td class="n">№</td><td>Что лежит</td><td class="bpm">Темп</td><td class="nt">Заметка</td><td class="go"></td></tr>
+   ${c[m].map((x,i)=>{const b=BEATS.find(b=>b.title===x.t);const href=x.link||(b?'#/beat/'+b.slug:'');
+     return `<tr class="${x.t?'':'empty'}"><td class="n">${i+1}</td><td><input data-m="${m}" data-i="${i}" data-f="t" list="beatlist" value="${esc(x.t)}" placeholder="свободна"></td>
+     <td class="bpm"><input data-m="${m}" data-i="${i}" data-f="bpm" inputmode="numeric" value="${esc(x.bpm)}" placeholder="BPM"></td>
+     <td class="nt"><input data-m="${m}" data-i="${i}" data-f="note" value="${esc(x.note)}" placeholder="—"></td>
+     <td class="go">${href?`<a href="${esc(href)}" title="Открыть бит">→</a>`:''}</td></tr>`;}).join('')}</table></div>`;
+  app.innerHTML=`${setupBar()}<h1>Мои ячейки</h1>
+   <p class="lead">Памятка: что лежит в какой ячейке и на каком темпе. Темп в память volca <b>не сохраняется</b> — его задаёт ручка TEMPO, поэтому пишем сюда. Быстрее всего заполнять кнопкой «📌 Запомнить» на странице бита.</p>
+   <div class="warn">Список хранится только в этом браузере на этом устройстве. Чтобы не потерять — «Скопировать списком» и отправить себе в мессенджер.</div>
+   ${myMachines().map(table).join('')}
+   <datalist id="beatlist">${titles.map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
+   <div class="controls" style="margin-top:12px"><button class="btn ghost" data-copycells>Скопировать списком</button><span class="note" data-cmsg></span></div>`;
+  app.querySelectorAll('.cells input').forEach(inp=>inp.oninput=()=>{const c=loadCells(),m=inp.dataset.m,i=+inp.dataset.i,f=inp.dataset.f;
+    c[m][i][f]=inp.value.trim();if(f==='t'){const b=BEATS.find(b=>b.title===c[m][i].t);if(b&&!c[m][i].bpm){c[m][i].bpm=String(b.bpm);
+      const bp=app.querySelector(`input[data-m="${m}"][data-i="${i}"][data-f="bpm"]`);if(bp)bp.value=b.bpm;}if(!c[m][i].t)c[m][i].link='';}
+    saveCells(c);inp.closest('tr').classList.toggle('empty',!c[m][i].t);});
+  app.querySelector('[data-copycells]').onclick=()=>{const t=cellsText(loadCells())||'Пусто';const msg=app.querySelector('[data-cmsg]');
+    try{navigator.clipboard.writeText(t).then(()=>msg.textContent='Скопировано ✓',()=>{msg.textContent='';prompt('Скопируйте:',t);});}catch(e){prompt('Скопируйте:',t);}};
+  bindSetup(pageCells);
 }
 
 function pageHelp(){
@@ -737,8 +788,8 @@ function pageHelp(){
 function route(){
   Seq.stop();
   const h=location.hash.replace(/^#\/?/,'');const [a,b]=h.split('/');
-  document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('on',x.dataset.nav===(a==='make'?'make':a==='help'?'help':'lib')));
-  if(a==='beat')pageBeat(b);else if(a==='make')pageMake(b);else if(a==='help')pageHelp();else pageLib();
+  document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('on',x.dataset.nav===(['make','help','cells'].includes(a)?a:'lib')));
+  if(a==='beat')pageBeat(b);else if(a==='make')pageMake(b);else if(a==='help')pageHelp();else if(a==='cells')pageCells();else pageLib();
   window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',route);route();
