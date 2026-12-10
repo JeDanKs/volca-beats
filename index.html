@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Volca — биты и бас</title>
-<meta name="description" content="Биты и бас-линии для KORG volca beats и volca bass по шагам: сетка 16 шагов, прослушивание в браузере, конструктор и шпаргалка по кнопкам.">
+<meta name="description" content="Биты и бас-линии для KORG volca beats, drum и bass по шагам: сетка 16 шагов, прослушивание в браузере, конструктор и шпаргалка по кнопкам.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23151515'/%3E%3Ccircle cx='5' cy='8' r='2.2' fill='%23ff5a1f'/%3E%3Ccircle cx='11' cy='8' r='2.2' fill='%23555'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -97,6 +97,8 @@ th{color:var(--muted);font-weight:500}
 .lbl.blk b{color:#9a9aa1}
 .cell.bk{background:#1f1f22}
 .cell.sl{border-style:dashed}
+.dmode{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
+.cell.acc{background-image:radial-gradient(circle,#fff 0 22%,transparent 26%)!important}
 footer{color:#66666c;font-size:13px;margin-top:40px;border-top:1px solid var(--line);padding-top:14px}
 </style>
 </head>
@@ -215,29 +217,31 @@ const SETUPS=[
   {id:'beats',label:'beats',m:['beats']},
   {id:'bass',label:'bass',m:['bass']},
   {id:'beats+bass',label:'beats + bass',m:['beats','bass']},
-  {id:'drum',label:'drum',soon:true},
-  {id:'drum+bass',label:'drum + bass',soon:true},
+  {id:'drum',label:'drum',m:['drum']},
+  {id:'drum+bass',label:'drum + bass',m:['drum','bass']},
 ];
 let SETUP='beats';
 try{const s=localStorage.getItem('setup');if(SETUPS.some(x=>x.id===s&&!x.soon))SETUP=s;}catch(e){}
 const has=m=>SETUPS.find(x=>x.id===SETUP).m.includes(m);
-const machinesOf=b=>[...(b.p?['beats']:[]),...(b.bass?['bass']:[])];
+const machinesOf=b=>[...(b.p?['beats']:[]),...(b.p||b.drum?['drum']:[]),...(b.bass?['bass']:[])];
 
 // ---------- Утилиты паттерна ----------
 const emptyPat = () => Object.fromEntries(PARTS.map(p=>[p.id, Array(16).fill(false)]));
 const emptyBass = () => ({notes:Array(16).fill(0),slide:Array(16).fill(false),cutoff:500,peak:6,env:1200});
 function patFrom(def){const m=emptyPat();for(const k in (def||{}))def[k].forEach(s=>m[k][s-1]=true);return m;}
 const hex=(v,n)=>v.toString(16).padStart(n,'0');
-function encode(m,bpm,bass){let s=PARTS.map(p=>{let v=0;m[p.id].forEach((on,i)=>{if(on)v|=1<<i});return hex(v,4)}).join('')+'-'+bpm;
+function encode(m,bpm,bass,dr){let s=PARTS.map(p=>{let v=0;m[p.id].forEach((on,i)=>{if(on)v|=1<<i});return hex(v,4)}).join('')+'-'+bpm;
   if(bass){let sl=0;bass.slide.forEach((on,i)=>{if(on)sl|=1<<i});s+='-'+bass.notes.map(n=>hex(n,2)).join('')+hex(sl,4);}
+  else if(dr)s+='-x';
+  if(dr)s+='-'+encDrum(dr);
   return s;}
-function decode(str){const [h,b,bs]=(str||'').split('-');const m=emptyPat();
+function decode(str){const [h,b,bs,ds]=(str||'').split('-');const m=emptyPat();
   if(!/^[0-9a-f]{40}$/.test(h||''))return null;
   PARTS.forEach((p,j)=>{const v=parseInt(h.substr(j*4,4),16);for(let i=0;i<16;i++)m[p.id][i]=!!(v&(1<<i));});
   let bass=null;
   if(/^[0-9a-f]{36}$/.test(bs||'')){bass=emptyBass();for(let i=0;i<16;i++){const n=parseInt(bs.substr(i*2,2),16);bass.notes[i]=(n>=24&&n<=72)?n:0;}
     const sl=parseInt(bs.substr(32,4),16);for(let i=0;i<16;i++)bass.slide[i]=!!(sl&(1<<i));}
-  return {m,bpm:Math.min(300,Math.max(40,parseInt(b)||120)),bass};}
+  return {m,bpm:Math.min(300,Math.max(40,parseInt(b)||120)),bass,dr:decDrum(ds)};}
 const stepsOf = arr => arr.map((on,i)=>on?i+1:0).filter(Boolean);
 const NN=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const noteName=n=>NN[n%12]+(Math.floor(n/12)-1);
@@ -299,6 +303,7 @@ const Seq={song:null,bpm:120,playing:false,step:0,next:0,timer:null,q:[],onStep:
     while(this.next<AC.currentTime+.12){
       const s=this.step,t=this.next;
       if(S.m)PARTS.forEach(p=>{if(S.m[p.id][s])VOICE[p.id](t);});
+      if(S.dr)DPARTS.forEach((_,j)=>{if(S.dr.on[j][s]&&Math.random()*100<S.dr.prob[j][s])drumHit(t,j,S.dr.acc[j][s]);});
       if(S.bass){const B=S.bass,n=B.notes[s],pv=(s+15)%16;
         if(n){
           if(this.bv&&B.slide[pv]&&B.notes[pv])bassGlide(this.bv,t,n);
@@ -312,9 +317,117 @@ const Seq={song:null,bpm:120,playing:false,step:0,next:0,timer:null,q:[],onStep:
 };
 
 // ---------- Отрисовка ----------
+const nums=()=>{let h='<div></div>';for(let i=1;i<=16;i++)h+=`<div class="num" data-n="${i-1}">${i}</div>`;return h;};
+// ---------- volca drum ----------
+// 6 партий; сайт держит «наш набор» (kit): что выставить на каждой партии
+const DPARTS=[
+  {n:1,id:'d1',name:'Бочка',color:'#ff5a1f',from:['kick']},
+  {n:2,id:'d2',name:'Малый',color:'#ffc53d',from:['snare']},
+  {n:3,id:'d3',name:'Закр. хэт',color:'#4fc3f7',from:['chat']},
+  {n:4,id:'d4',name:'Откр. хэт',color:'#2f8fd8',from:['ohat']},
+  {n:5,id:'d5',name:'Хлопок',color:'#e85dbb',from:['clap']},
+  {n:6,id:'d6',name:'Перкуссия',short:'Перкус.',color:'#a77bff',from:['lotom','hitom','claves','agogo','crash']},
+];
+const KIT=[
+  {L:[{src:'sine',pitch:50,mod:'rf',amt:3,rate:.05,eg:'exp',rel:.45,lvl:1},{src:'lpn',pitch:3000,eg:'exp',rel:.015,lvl:.3}],
+   how:['Слой 1: источник <b>синус</b>, модуляция <b>подъём-спад</b> (rise-fall), огибающая <b>exp</b>. PITCH низко (≈9 ч), MOD AMOUNT ≈2 ч — «удар» сверху вниз, MOD RATE быстро, ATTACK 0, RELEASE ≈11 ч.',
+        'Слой 2: <b>шум LP</b>, огибающая exp, RELEASE минимум, LEVEL тихо — это «щелчок» бочки.']},
+  {L:[{src:'sine',pitch:180,mod:'rf',amt:.6,rate:.03,eg:'exp',rel:.12,lvl:.6},{src:'bpn',pitch:2500,eg:'exp',rel:.18,lvl:.6}],
+   how:['Слой 1: <b>синус</b>, подъём-спад, exp. PITCH ≈ середина, RELEASE коротко — «тело» малого.',
+        'Слой 2: <b>шум BP</b> (или HP), exp, RELEASE ≈ середина — «треск» малого.']},
+  {L:[{src:'hpn',pitch:8000,eg:'exp',rel:.04,lvl:.35}],
+   how:['Оба слоя: <b>шум HP</b>, огибающая exp, PITCH вправо, RELEASE минимум — короткое «тс».']},
+  {L:[{src:'hpn',pitch:7500,eg:'exp',rel:.35,lvl:.3}],
+   how:['Оба слоя: <b>шум HP</b>, exp, PITCH вправо, RELEASE ≈1 ч — длинное «тссс».',
+        'Чтобы закрытый хэт глушил открытый, как у настоящей установки: на партиях 3 и 4 включите <kbd>FUNC</kbd> + <kbd>8</kbd> (choke).']},
+  {L:[{src:'bpn',pitch:1200,eg:'multi',rel:.18,lvl:.65}],
+   how:['Оба слоя: <b>шум BP</b>, огибающая <b>multi-peak</b> (несколько пиков подряд — как хлопок ладонями). PITCH ≈ середина, RELEASE ≈11 ч.']},
+  {L:[{src:'sine',pitch:700,mod:'rf',amt:.3,rate:.02,eg:'exp',rel:.08,lvl:.5}],
+   how:['Слой 1: <b>синус</b>, лёгкий подъём-спад, exp, PITCH выше середины, RELEASE коротко — «клаве / том». Для тома — PITCH ниже, RELEASE длиннее.']},
+];
+const emptyDrum=()=>({on:DPARTS.map(()=>Array(16).fill(false)),prob:DPARTS.map(()=>Array(16).fill(100)),acc:DPARTS.map(()=>Array(16).fill(false))});
+function drumFromBeats(p){const d=emptyDrum();if(!p)return d;
+  DPARTS.forEach((dp,j)=>dp.from.forEach(k=>(p[k]||[]).forEach(s=>d.on[j][s-1]=true)));return d;}
+function drumFrom(def){const d=emptyDrum();
+  DPARTS.forEach((dp,j)=>{const r=def[dp.n];if(!r)return;(r.on||[]).forEach(s=>d.on[j][s-1]=true);
+    Object.entries(r.prob||{}).forEach(([s,v])=>d.prob[j][s-1]=v);(r.acc||[]).forEach(s=>d.acc[j][s-1]=true);});return d;}
+const PROBS=[100,75,50,25];
+function encDrum(d){return 'd'+DPARTS.map((_,j)=>{let on=0,ac=0,pr=0;for(let i=0;i<16;i++){if(d.on[j][i])on|=1<<i;if(d.acc[j][i])ac|=1<<i;
+  pr+=PROBS.indexOf(d.prob[j][i])*Math.pow(4,i);}return hex(on,4)+hex(ac,4)+hex(pr,8);}).join('');}
+function decDrum(s){if(!/^d[0-9a-f]{96}$/.test(s||''))return null;const d=emptyDrum();
+  DPARTS.forEach((_,j)=>{const c=s.substr(1+j*16,16);const on=parseInt(c.substr(0,4),16),ac=parseInt(c.substr(4,4),16);let pr=parseInt(c.substr(8,8),16);
+    for(let i=0;i<16;i++){d.on[j][i]=!!(on&(1<<i));d.acc[j][i]=!!(ac&(1<<i));d.prob[j][i]=PROBS[pr%4]||100;pr=Math.floor(pr/4);}});return d;}
+
+// синтез слоя volca drum (приближённо)
+let dChoke=null;
+function drumLayer(t,L,gainMul,dest){
+  const g=AC.createGain();const peak=L.lvl*gainMul;g.connect(dest||master);
+  if(L.eg==='multi'){g.gain.setValueAtTime(0,t);[0,.012,.024].forEach(d=>{g.gain.setValueAtTime(peak,t+d);g.gain.exponentialRampToValueAtTime(peak*.15,t+d+.01);});
+    g.gain.setValueAtTime(peak*.8,t+.036);g.gain.exponentialRampToValueAtTime(.0008,t+.036+L.rel);}
+  else if(L.eg==='lin'){g.gain.setValueAtTime(peak,t);g.gain.linearRampToValueAtTime(0,t+L.rel);}
+  else{g.gain.setValueAtTime(peak,t);g.gain.exponentialRampToValueAtTime(.0008,t+L.rel);}
+  const end=t+L.rel+.1;let src;
+  if(L.src==='sine'||L.src==='saw'){src=AC.createOscillator();src.type=L.src==='saw'?'sawtooth':'sine';
+    src.frequency.setValueAtTime(L.pitch*(L.mod==='rf'?1+L.amt:1),t);if(L.mod==='rf')src.frequency.exponentialRampToValueAtTime(L.pitch,t+L.rate);src.connect(g);}
+  else{src=AC.createBufferSource();src.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type={hpn:'highpass',lpn:'lowpass',bpn:'bandpass'}[L.src];
+    f.frequency.value=L.pitch;f.Q.value=L.src==='bpn'?1.2:.7;src.connect(f);f.connect(g);}
+  src.start(t);src.stop(end);return {g,src};
+}
+function drumHit(t,j,acc){const mul=acc?1.45:1;
+  if(j===2&&dChoke){try{dChoke.g.gain.cancelScheduledValues(t);dChoke.g.gain.setTargetAtTime(0,t,.01);}catch(e){} dChoke=null;}
+  const out=KIT[j].L.map(L=>drumLayer(t,L,mul));if(j===3)dChoke=out[0];}
+function previewDrum(j){audio();drumHit(AC.currentTime+.01,j,false);}
+
+// биты, написанные специально под volca drum (вероятности, акценты)
+BEATS.push(
+  {slug:'drum-live-house',title:'Живой хаус',genre:'Хаус',bpm:124,
+   about:'Хаус, который каждый такт звучит чуть по-другому: часть хэтов и перкуссии срабатывает «через раз» — как у живого барабанщика.',
+   drum:drumFrom({1:{on:[1,5,9,13]},3:{on:[2,3,6,7,10,11,14,15,16],prob:{2:50,6:50,10:50,14:50,16:25}},4:{on:[15],prob:{15:50}},5:{on:[5,13],acc:[13]},6:{on:[4,7,12],prob:{7:50}}}),
+   drumTrick:'Покрутите SWING на ходу — грув станет «раскачанным».'},
+  {slug:'drum-breakbeat',title:'Брейкбит с акцентами',genre:'Брейкбит',bpm:132,
+   about:'Ломаный ритм: бочка «спотыкается», малый с акцентами и «призраками», которые звучат не всегда.',
+   drum:drumFrom({1:{on:[1,3,11],acc:[1]},2:{on:[5,8,13,16],prob:{8:50,16:25},acc:[5,13]},3:{on:[1,3,5,7,9,11,13,15],acc:[3,7,11,15]},6:{on:[14],prob:{14:50}}}),
+   drumTrick:'Включите на малом SLICE на шаге 16 — получится дробь перед новым тактом.'},
+  {slug:'drum-polyrhythm',title:'Гипноз-полиритм',genre:'Техно',bpm:128,
+   about:'Перкуссия играет «по три», а бочка — «по четыре»: рисунок всё время сдвигается и гипнотизирует.',
+   drum:drumFrom({1:{on:[1,5,9,13]},3:{on:[3,7,11,15]},5:{on:[13],prob:{13:75}},6:{on:[1,4,7,10,13,16]}}),
+   drumTrick:'ACT. STEP: у перкуссии оставьте активными только шаги 1–12 — она будет сползать относительно бочки каждый такт.'}
+);
+
+function drumGridHTML(editable){
+  let h=(editable?`<div class="dmode"><span class="note">Клик ставит:</span><button class="chip on" data-dm="on">шаг</button><button class="chip" data-dm="prob">вероятность</button><button class="chip" data-dm="acc">акцент</button></div>`:'')+
+    '<div class="gridwrap"><div class="grid">'+nums();
+  DPARTS.forEach((p,j)=>{h+=`<div class="lbl" data-pd="${j}" title="Послушать звук"><b><span class="sw" style="background:${p.color}"></span>${p.n} ${p.short||p.name}</b></div>`;
+    for(let i=0;i<16;i++)h+=`<button class="cell${Math.floor(i/4)%2?' g':''}" data-dj="${j}" data-i="${i}" aria-label="${p.name} шаг ${i+1}"></button>`;});
+  return h+'</div></div><p class="note">Бледнее = срабатывает не всегда (вероятность). Точка = акцент.</p>';
+}
+function paintDrum(root,d){root.querySelectorAll('.cell[data-dj]').forEach(c=>{const j=+c.dataset.dj,i=+c.dataset.i,on=d.on[j][i];
+  c.classList.toggle('on',on);c.style.background=on?DPARTS[j].color:'';c.style.opacity=on?(.3+.7*d.prob[j][i]/100):'';
+  c.classList.toggle('acc',on&&d.acc[j][i]);c.title=on?`вероятность ${d.prob[j][i]}%${d.acc[j][i]?', акцент':''}`:'';});}
+
+function recipeDrum(d,bpm,synced){
+  const li=['Остановить: <kbd>▶</kbd>. Стереть всё: <kbd>FUNC</kbd> + <kbd>16</kbd>.',
+    'Звуки — один раз выставьте «наш набор» (вкладка «🎛 звук drum») и сохраните его: <kbd>FUNC</kbd> + <kbd>SAVE KIT</kbd> → шаг <kbd>1–16</kbd>. Дальше просто грузите: <kbd>FUNC</kbd> + <kbd>LOAD KIT</kbd> → номер.',
+    'Нажмите <kbd>EDIT/STEP</kbd> — кнопки 1–16 стали шагами.'];
+  DPARTS.forEach((p,j)=>{const s=stepsOf(d.on[j]);if(!s.length)return;
+    let x=`<span class="sw" style="background:${p.color}"></span><b>${p.name}</b>: <kbd>FUNC</kbd> + <kbd>${p.n}</kbd> → шаги <b>${s.join(', ')}</b>`;
+    const pr=s.filter(k=>d.prob[j][k-1]<100).map(k=>`${k} — ${d.prob[j][k-1]}%`);
+    if(pr.length)x+=`<br><span class="note">Вероятность: держите шаг и крутите <kbd>LEVEL</kbd>: ${pr.join(', ')}</span>`;
+    const ac=s.filter(k=>d.acc[j][k-1]);if(ac.length)x+=`<br><span class="note">Акцент: кнопка <kbd>ACCENT</kbd> → шаги ${ac.join(', ')}</span>`;
+    li.push(x);});
+  li.push(`<kbd>▶</kbd> и <kbd>TEMPO</kbd> ≈ <b>${bpm}</b>${synced?' — в связке темп задаёт drum':''}. Темп и SWING в программу не сохраняются — выставляйте каждый раз.`);
+  li.push('Сохранить: <kbd>FUNC</kbd> + <kbd>SAVE PRG.</kbd> → шаг <kbd>1–16</kbd> (ячеек 16). Загрузить: <kbd>FUNC</kbd> + <kbd>LOAD PRG.</kbd> → номер.');
+  return '<ol class="steps">'+li.map(x=>`<li>${x}</li>`).join('')+'</ol>';
+}
+function recipeKit(){
+  return `<p class="note">Готовой «бочки» в volca drum нет: каждый звук собирается из источника, модуляции высоты и огибающей. Ручкой <kbd>SELECT</kbd> листаются их сочетания; на экране они нарисованы значками — сверяйтесь со схемой в руководстве. Выбор слоя — <kbd>LAYER 1/2</kbd> (горят оба — правите оба сразу).</p>
+  <ol class="steps">${DPARTS.map((p,j)=>`<li><span class="sw" style="background:${p.color}"></span><b>${p.n} ${p.name}</b> (кнопка <kbd>${p.n}</kbd>)<br>${KIT[j].how.join('<br>')}</li>`).join('')}
+  <li>Сохранить набор: <kbd>FUNC</kbd> + <kbd>SAVE KIT</kbd> → шаг <kbd>1–16</kbd>.</li></ol>
+  <p class="note">Положения ручек — ориентир «на часах» (9 ч = влево, 12 ч = середина, 3 ч = вправо). Подстраивайте на слух.</p>`;
+}
+
 const app=document.getElementById('app');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const nums=()=>{let h='<div></div>';for(let i=1;i<=16;i++)h+=`<div class="num" data-n="${i-1}">${i}</div>`;return h;};
 
 function gridHTML(){
   let h='<div class="gridwrap"><div class="grid">'+nums();
@@ -369,28 +482,31 @@ function recipeBass(b,bpm,synced){
     li.push('Выйти из записи: <kbd>FUNC</kbd>.');}
   const sl=stepsOf(b.slide);
   if(sl.length)li.push(`Slide (связные ноты): <kbd>FUNC</kbd> + <kbd>STEP MODE</kbd> → шаги <b>${sl.join(', ')}</b>.`);
-  li.push(synced?'Темп в связке задаёт beats — ручку TEMPO на bass не трогайте.':`<kbd>▶</kbd> и <kbd>TEMPO</kbd> ≈ <b>${bpm}</b>.`);
+  li.push(synced?'Темп в связке задаёт ведущая машинка — ручку TEMPO на bass не трогайте.':`<kbd>▶</kbd> и <kbd>TEMPO</kbd> ≈ <b>${bpm}</b>.`);
   li.push('Сохранить: <kbd>▶</kbd> стоп → <kbd>FUNC</kbd> + <kbd>MEMORY</kbd> → ячейка <kbd>1–8</kbd>.');
   return '<ol class="steps">'+li.map(x=>`<li>${x}</li>`).join('')+'</ol>'+
    '<p class="note">Какая из 16 кнопок какая нота — по рисунку клавиатуры на панели bass. Раскладку уточним, когда машинка приедет.</p>';
 }
-function recipeSync(){
+function recipeSync(master){
+  master=master||'beats';
   return `<ol class="steps">
-   <li>Кабель 3.5 мм (есть в комплекте bass): <kbd>SYNC OUT</kbd> на volca beats → <kbd>SYNC IN</kbd> на volca bass.</li>
-   <li>Темп задаёт beats: крутите <kbd>TEMPO</kbd> на beats. У bass, пока кабель в SYNC IN, свои часы отключены.</li>
-   <li>Запуск: <kbd>▶</kbd> на beats. Если бас молчит — нажмите <kbd>▶</kbd> и на bass. <span class="note">(как именно стартует — проверим на машинках)</span></li>
-   <li>Бас бежит вдвое быстрее или медленнее? Значит, на машинках разная настройка синхро. Включите volca с зажатым <kbd>FUNC</kbd> → кнопка <kbd>8</kbd> — выбрать одинаковое значение на обеих → <kbd>REC</kbd> сохранить. По умолчанию у обеих «импульс на 2 шага».</li>
+   <li>Кабель 3.5 мм (есть в комплекте bass): <kbd>SYNC OUT</kbd> на volca ${master} → <kbd>SYNC IN</kbd> на volca bass.</li>
+   <li>Темп задаёт ${master}: крутите <kbd>TEMPO</kbd> на ${master}. У bass, пока кабель в SYNC IN, свои часы отключены.</li>
+   <li>Запуск: <kbd>▶</kbd> на ${master}. Если бас молчит — нажмите <kbd>▶</kbd> и на bass. <span class="note">(как именно стартует — проверим на машинках)</span></li>
+   <li>Бас бежит вдвое быстрее или медленнее? Значит, на машинках разная настройка синхро. Включите volca с зажатым <kbd>FUNC</kbd> → кнопка <kbd>8</kbd> — выбрать одинаковое значение на обеих → <kbd>REC</kbd> сохранить. По умолчанию у всех volca «импульс на 2 шага».</li>
    <li>Слышно обе через встроенные динамики. Для наушников или записи нужен маленький микшер — аудиовхода у volca нет.</li>
-  </ol><p class="note">По официальным руководствам KORG. Старые прошивки (beats до 1.03, bass до 1.02) настройки синхро не имеют.</p>`;
+  </ol><p class="note">По официальным руководствам KORG. Старые прошивки (beats до 1.03, bass до 1.02) настройки синхро не имеют. Можно и цепочкой из трёх: beats OUT → bass IN, bass OUT → drum IN.</p>`;
 }
 
-function player(root,song,bpm,{editable=true,showBeats=true,showBass=false,fullBass=false,onChange}={}){
-  root.innerHTML=`<div class="controls"><button class="btn" data-play>▶ ${showBeats&&showBass?'Слушать вместе':'Слушать'}</button>
+function player(root,song,bpm,{editable=true,showBeats=true,showBass=false,showDrum=false,fullBass=false,onChange}={}){
+  root.innerHTML=`<div class="controls"><button class="btn" data-play>▶ ${(showBeats||showDrum)&&showBass?'Слушать вместе':'Слушать'}</button>
     <label class="tempo">Темп <input type="range" min="60" max="200" value="${bpm}" data-tempo><b data-bpm>${bpm}</b></label>
     ${editable?'<span class="note">Нажимайте на клетки — меняется на ходу</span>':''}</div>
     ${showBeats?'<div class="mh">🥁 volca beats</div><div data-beats>'+gridHTML()+'</div>':''}
+    ${showDrum?'<div class="mh">🪘 volca drum</div><div data-drum>'+drumGridHTML(editable)+'</div>':''}
     ${showBass?'<div class="mh">🎸 volca bass — ноты</div><div data-bass>'+bassGridHTML(song.bass,fullBass)+'</div>':''}`;
-  const play={m:showBeats?song.m:null,bass:showBass?song.bass:null};
+  const play={m:showBeats?song.m:null,bass:showBass?song.bass:null,dr:showDrum?song.dr:null};
+  if(showDrum)paintDrum(root,song.dr);
   if(showBeats)paintGrid(root,song.m);if(showBass)paintBass(root,song.bass);
   const btn=root.querySelector('[data-play]'), tempo=root.querySelector('[data-tempo]'), bv=root.querySelector('[data-bpm]');
   const label=btn.textContent;
@@ -398,8 +514,16 @@ function player(root,song,bpm,{editable=true,showBeats=true,showBass=false,fullB
     else{Seq.start(play,+tempo.value,s=>playhead(root,s));btn.textContent='■ Стоп';}};
   tempo.oninput=()=>{bv.textContent=tempo.value;if(Seq.song===play)Seq.bpm=+tempo.value;onChange&&onChange();};
   root.querySelectorAll('.lbl[data-prev]').forEach(l=>l.onclick=()=>preview(l.dataset.prev));
+  root.querySelectorAll('.lbl[data-pd]').forEach(l=>l.onclick=()=>previewDrum(+l.dataset.pd));
   root.querySelectorAll('.lbl[data-pn]').forEach(l=>l.onclick=()=>previewNote(+l.dataset.pn,song.bass));
   if(editable){
+    let dm='on';
+    root.querySelectorAll('[data-dm]').forEach(x=>x.onclick=()=>{dm=x.dataset.dm;root.querySelectorAll('[data-dm]').forEach(y=>y.classList.toggle('on',y===x));});
+    root.querySelectorAll('.cell[data-dj]').forEach(c=>c.onclick=()=>{const d=song.dr,j=+c.dataset.dj,i=+c.dataset.i;
+      if(dm==='on'||!d.on[j][i]){d.on[j][i]=!d.on[j][i];if(!d.on[j][i]){d.prob[j][i]=100;d.acc[j][i]=false;}else if(!Seq.playing)previewDrum(j);}
+      else if(dm==='prob'){d.prob[j][i]=PROBS[(PROBS.indexOf(d.prob[j][i])+1)%4];}
+      else d.acc[j][i]=!d.acc[j][i];
+      paintDrum(root,d);onChange&&onChange();});
     root.querySelectorAll('.cell[data-p]').forEach(c=>c.onclick=()=>{const a=song.m[c.dataset.p];a[+c.dataset.i]=!a[+c.dataset.i];
       if(a[+c.dataset.i]&&!Seq.playing)preview(c.dataset.p);paintGrid(root,song.m);onChange&&onChange();});
     root.querySelectorAll('.cell[data-bn]').forEach(c=>c.onclick=()=>{const b=song.bass,i=+c.dataset.i,n=+c.dataset.bn;
@@ -414,6 +538,8 @@ function player(root,song,bpm,{editable=true,showBeats=true,showBass=false,fullB
 function miniHTML(b){let h='';
   if(b.p&&has('beats')){const m=patFrom(b.p);h+='<div class="mini">';
     for(let i=0;i<16;i++){const p=PARTS.find(p=>m[p.id][i]);h+=`<b style="${p?'background:'+p.color:''}"></b>`;}h+='</div>';}
+  if((b.p||b.drum)&&has('drum')&&!has('beats')){const d=b.drum||drumFromBeats(b.p);h+='<div class="mini">';
+    for(let i=0;i<16;i++){const j=DPARTS.findIndex((_,k)=>d.on[k][i]);h+=`<b style="${j>=0?'background:'+DPARTS[j].color:''}"></b>`;}h+='</div>';}
   if(b.bass&&has('bass')){h+='<div class="mini">';b.bass.notes.forEach(n=>h+=`<b style="${n?'background:var(--bass)':''}"></b>`);h+='</div>';}
   return h;}
 
@@ -429,13 +555,13 @@ function pageLib(){
   const vis=visible();
   const genres=['Все',...new Set(vis.map(b=>b.genre))];
   const list=vis.filter(b=>filter==='Все'||b.genre===filter);
-  const title=has('beats')&&has('bass')?'Биты и бас-линии':has('bass')?'Бас-линии для volca bass':'Биты для volca beats';
+  const title=(has('beats')||has('drum'))&&has('bass')?'Биты и бас-линии':has('bass')?'Бас-линии для volca bass':has('drum')?'Биты для volca drum':'Биты для volca beats';
   app.innerHTML=`${setupBar()}<h1>${title}</h1>
   <p class="lead">Сетка 16 шагов, как на самой машинке, пошаговый рецепт по кнопкам и прослушивание прямо в браузере. Набрали, понравилось — сохранили в ячейку.</p>
   <div class="filters">${genres.map(g=>`<button class="${g===filter?'on':''}" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>
   <div class="cards">${list.map(b=>`<a class="card" href="#/beat/${b.slug}"><h3>${esc(b.title)}</h3>
     <div class="meta">${b.by?esc(b.by)+' · ':''}${b.genre} · ${b.bpm} BPM</div>${miniHTML(b)}
-    <div class="tags">${b.bass&&b.p&&has('beats')&&has('bass')?'<span class="tag">🥁+🎸 связка</span>':b.bass&&has('bass')?'<span class="tag">🎸 есть бас</span>':''}${b.checked?'<span class="tag ok">✓ проверено на volca</span>':''}</div></a>`).join('')}</div>`;
+    <div class="tags">${b.bass&&(b.p||b.drum)&&(has('beats')||has('drum'))&&has('bass')?'<span class="tag">🥁+🎸 связка</span>':b.bass&&has('bass')?'<span class="tag">🎸 есть бас</span>':''}${b.checked&&has('beats')?'<span class="tag ok">✓ проверено на volca</span>':''}${b.drum&&has('drum')?'<span class="tag">🎲 вероятности</span>':''}</div></a>`).join('')}</div>`;
   app.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>{filter=x.dataset.g;pageLib();});
   bindSetup(pageLib);
 }
@@ -445,52 +571,58 @@ function bindTabs(root,tabs){const body=root.querySelector('[data-tabbody]');con
   root.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',+x.dataset.tab===i));};
   root.querySelectorAll('[data-tab]').forEach(x=>x.onclick=()=>show(+x.dataset.tab));show(0);return show;}
 
+function recipeTabs(song,bpmF,sBeats,sDrum,sBass){
+  const both=(sBeats||sDrum)&&sBass, master=sBeats?'beats':'drum';const t=[];
+  if(sBeats)t.push(['🥁 beats',()=>recipeBeats(song.m,bpmF(),both)]);
+  if(sDrum){t.push(['🪘 drum',()=>recipeDrum(song.dr,bpmF(),both)]);t.push(['🎛 звук drum',recipeKit]);}
+  if(sBass)t.push(['🎸 bass',()=>recipeBass(song.bass,bpmF(),both)]);
+  if(both)t.push(['🔌 соединить',()=>recipeSync(master)]);
+  return t;}
+function mountRecipes(rcp,tabs){rcp.insertAdjacentHTML('beforeend',tabsHTML(tabs));let cur=0;
+  const show0=bindTabs(rcp,tabs);rcp.querySelectorAll('[data-tab]').forEach(x=>x.addEventListener('click',()=>cur=+x.dataset.tab));
+  return ()=>show0(cur);}
+
 function pageBeat(slug){
   const b=BEATS.find(x=>x.slug===slug);if(!b){pageLib();return;}
-  const sBeats=!!b.p&&has('beats'), sBass=!!b.bass&&has('bass');
-  if(!sBeats&&!sBass){app.innerHTML=`${setupBar()}<h1>${esc(b.title)}</h1><p class="lead">Этот бит для ${machinesOf(b).join(' + ')} — переключите установку выше.</p>`;bindSetup(()=>pageBeat(slug));return;}
-  const song={m:patFrom(b.p),bass:b.bass?JSON.parse(JSON.stringify(b.bass)):null};
-  const both=sBeats&&sBass;
+  const sBeats=!!b.p&&has('beats'), sDrum=!!(b.p||b.drum)&&has('drum'), sBass=!!b.bass&&has('bass');
+  if(!sBeats&&!sDrum&&!sBass){app.innerHTML=`${setupBar()}<h1>${esc(b.title)}</h1><p class="lead">Этот бит для ${machinesOf(b).join(' / ')} — переключите установку выше.</p>`;bindSetup(()=>pageBeat(slug));return;}
+  const song={m:patFrom(b.p),bass:b.bass?JSON.parse(JSON.stringify(b.bass)):null,dr:b.drum?JSON.parse(JSON.stringify(b.drum)):drumFromBeats(b.p)};
   const sound=[...(sBeats?b.sound:[]),...(sBass?(b.bassSound||[]).map(s=>'Бас: '+s):[])];
+  const about=[(sBeats||sDrum)?b.about:'',sBass&&b.bassAbout?b.bassAbout:'',sDrum&&!b.drum&&b.p&&DPARTS[5].from.some(k=>b.p[k])?'На drum: томы, клаве, агого и тарелка сведены в 6-ю партию «перкуссия».':''].filter(Boolean).join(' ');
   app.innerHTML=`${setupBar()}<a class="back" href="#/">← все</a><h1>${esc(b.title)}</h1>
-   <p class="lead">${b.by?'<b>'+esc(b.by)+'</b> · ':''}${b.genre} · ${b.bpm} BPM ${b.checked&&sBeats?' · <span style="color:var(--ok)">✓ проверено на volca</span>':''}<br>${esc(sBeats?b.about:'')} ${sBass&&b.bassAbout?esc(b.bassAbout):''}</p>
+   <p class="lead">${b.by?'<b>'+esc(b.by)+'</b> · ':''}${b.genre} · ${b.bpm} BPM ${b.checked&&sBeats?' · <span style="color:var(--ok)">✓ проверено на volca</span>':''}<br>${esc(about)}</p>
    <div class="panel" id="pl"></div>
    <div class="two" style="margin-top:12px">
      <div class="panel" id="rcp"><h3 style="margin-top:0">Как набрать</h3></div>
-     <div class="panel"><h3 style="margin-top:0">🎛 Звук</h3>${sound.length?'<ul>'+sound.map(s=>`<li>${esc(s)}</li>`).join('')+'</ul>':'<p class="note">Ручки — по вкусу.</p>'}
-       ${sBeats?`<h3>🔥 Фишка</h3><p>${esc(b.trick)}</p>`:''}
-       <p><a href="#/make/${encode(song.m,b.bpm,sBass?song.bass:null)}">Открыть в конструкторе →</a></p></div>
+     <div class="panel"><h3 style="margin-top:0">🎛 Звук</h3>${sound.length?'<ul>'+sound.map(s=>`<li>${esc(s)}</li>`).join('')+'</ul>':'<p class="note">'+(sDrum?'Звуки drum — во вкладке «🎛 звук drum».':'Ручки — по вкусу.')+'</p>'}
+       ${(sBeats||sDrum)&&b.trick&&!sDrum?`<h3>🔥 Фишка</h3><p>${esc(b.trick)}</p>`:''}${sDrum&&b.drumTrick?`<h3>🔥 Фишка</h3><p>${esc(b.drumTrick)}</p>`:''}
+       <p><a href="#/make/${encode(song.m,b.bpm,sBass?song.bass:null,sDrum?song.dr:null)}">Открыть в конструкторе →</a></p></div>
    </div>`;
-  const rcp=app.querySelector('#rcp');
-  const tabs=[];if(sBeats)tabs.push(['🥁 beats',()=>recipeBeats(song.m,pl.bpm,both)]);if(sBass)tabs.push(['🎸 bass',()=>recipeBass(song.bass,pl.bpm,both)]);if(both)tabs.push(['🔌 соединить',recipeSync]);
-  rcp.insertAdjacentHTML('beforeend',tabsHTML(tabs));
-  let cur=0;const pl=player(app.querySelector('#pl'),song,b.bpm,{showBeats:sBeats,showBass:sBass,onChange:()=>show(cur)});
-  const show0=bindTabs(rcp,tabs);const show=i=>{cur=i;show0(i);};
-  rcp.querySelectorAll('[data-tab]').forEach(x=>x.addEventListener('click',()=>cur=+x.dataset.tab));
+  let refresh=()=>{};
+  const pl=player(app.querySelector('#pl'),song,b.bpm,{showBeats:sBeats,showDrum:sDrum,showBass:sBass,onChange:()=>refresh()});
+  refresh=mountRecipes(app.querySelector('#rcp'),recipeTabs(song,()=>pl.bpm,sBeats,sDrum,sBass));
   bindSetup(()=>pageBeat(slug));
 }
 
 function pageMake(code){
-  const d=decode(code)||{m:emptyPat(),bpm:120,bass:null};
-  if(!d.bass)d.bass=emptyBass();
-  const sBeats=has('beats'), sBass=has('bass'), both=sBeats&&sBass;
+  const d=decode(code)||{m:emptyPat(),bpm:120,bass:null,dr:null};
+  if(!d.bass)d.bass=emptyBass();if(!d.dr)d.dr=emptyDrum();
+  const sBeats=has('beats'), sDrum=has('drum'), sBass=has('bass');
   app.innerHTML=`${setupBar()}<h1>Конструктор</h1>
-   <p class="lead">Собирайте свой ${sBass&&!sBeats?'бас':'бит'}: нажимайте на клетки, слушайте, а рецепт пишется сам. Ссылкой можно поделиться — по ней откроется ровно это.${sBass?' В басу: клик по клетке — нота, повторный — убрать; строка slide — связные ноты.':''}</p>
+   <p class="lead">Собирайте свой ${sBass&&!sBeats&&!sDrum?'бас':'бит'}: нажимайте на клетки, слушайте, а рецепт пишется сам. Ссылкой можно поделиться — по ней откроется ровно это.${sBass?' В басу: клик по клетке — нота, повторный — убрать; строка slide — связные ноты.':''}${sDrum?' В drum: переключатель «шаг / вероятность / акцент» над сеткой.':''}</p>
    <div class="panel" id="pl"></div>
    <div class="controls"><button class="btn ghost" data-clear>Очистить</button></div>
    <div class="panel"><h3 style="margin-top:0">Ссылка</h3><div class="share"><input readonly id="lnk"><button class="btn ghost" data-copy>Копировать</button></div></div>
    <div class="panel" style="margin-top:12px" id="rcp"><h3 style="margin-top:0">Как набрать</h3></div>`;
-  const rcp=app.querySelector('#rcp'), lnk=app.querySelector('#lnk');
-  const tabs=[];if(sBeats)tabs.push(['🥁 beats',()=>recipeBeats(d.m,pl.bpm,both)]);if(sBass)tabs.push(['🎸 bass',()=>recipeBass(d.bass,pl.bpm,both)]);if(both)tabs.push(['🔌 соединить',recipeSync]);
-  rcp.insertAdjacentHTML('beforeend',tabsHTML(tabs));
-  let cur=0;
-  const upd=()=>{const c=encode(d.m,pl.bpm,sBass?d.bass:null);history.replaceState(null,'','#/make/'+c);lnk.value=location.href;show(cur);};
-  const pl=player(app.querySelector('#pl'),d,d.bpm,{showBeats:sBeats,showBass:sBass,fullBass:true,onChange:upd});
-  const show0=bindTabs(rcp,tabs);const show=i=>{cur=i;show0(i);};
-  rcp.querySelectorAll('[data-tab]').forEach(x=>x.addEventListener('click',()=>cur=+x.dataset.tab));
-  app.querySelector('[data-clear]').onclick=()=>{Seq.stop();pageMake(encode(emptyPat(),pl.bpm,sBass?emptyBass():null));};
+  const lnk=app.querySelector('#lnk');
+  let refresh=()=>{};
+  const code_=()=>encode(d.m,pl.bpm,sBass?d.bass:null,sDrum?d.dr:null);
+  const upd=()=>{history.replaceState(null,'','#/make/'+code_());lnk.value=location.href;refresh();};
+  const pl=player(app.querySelector('#pl'),d,d.bpm,{showBeats:sBeats,showDrum:sDrum,showBass:sBass,fullBass:true,onChange:upd});
+  refresh=mountRecipes(app.querySelector('#rcp'),recipeTabs(d,()=>pl.bpm,sBeats,sDrum,sBass));
+  app.querySelector('[data-clear]').onclick=()=>{Seq.stop();pageMake(encode(emptyPat(),pl.bpm,sBass?emptyBass():null,sDrum?emptyDrum():null));};
   app.querySelector('[data-copy]').onclick=e=>{lnk.select();try{navigator.clipboard.writeText(lnk.value)}catch(x){document.execCommand('copy')}e.target.textContent='Скопировано ✓';};
-  bindSetup(()=>pageMake(encode(d.m,pl.bpm,d.bass)));
+  bindSetup(()=>pageMake(encode(d.m,pl.bpm,d.bass,d.dr)));
   upd();
 }
 
@@ -558,9 +690,37 @@ function pageHelp(){
   </div>
   <h3>🔌 Связка beats + bass</h3><div class="panel">${recipeSync()}</div>
   <p class="note">По официальному руководству KORG volca bass. На живой машинке пока не проверяли.</p>`;
+  const drumHelp=`<h2>🪘 volca drum</h2>
+  <div class="two">
+  <div class="panel"><h3 style="margin-top:0">Как устроен</h3>
+   <p><b>6 цифровых партий</b> (кнопки 1–6), у каждой <b>2 слоя</b>. Звук слоя = источник (синус, пила, шум HP/LP/BP) × модуляция высоты (подъём-спад, колебание, случайная) × огибающая (линейная, exp, multi-peak). Всё листается ручкой <kbd>SELECT</kbd>.</p>
+   <table>
+    <tr><td>Выбор слоя</td><td><kbd>LAYER 1/2</kbd> (горят оба — правите оба)</td></tr>
+    <tr><td>Ручки слоя</td><td><kbd>LEVEL</kbd> <kbd>PITCH</kbd> <kbd>MOD AMOUNT</kbd> <kbd>MOD RATE</kbd> <kbd>EG ATTACK</kbd> <kbd>EG RELEASE</kbd></td></tr>
+    <tr><td>Доп. параметры (EDIT/STEP горит)</td><td><kbd>SELECT</kbd> листает BIT, FLD, DRV, PAN…, значение — <kbd>LEVEL</kbd></td></tr>
+    <tr><td>Резонатор (waveguide)</td><td><kbd>SEND</kbd> <kbd>DECAY</kbd> <kbd>BODY</kbd> <kbd>TUNE</kbd>; модель — <kbd>FUNC</kbd> + <kbd>11</kbd></td></tr>
+    <tr><td>Случайный звук слоя</td><td><kbd>FUNC</kbd> + <kbd>9</kbd></td></tr>
+    <tr><td>Choke (глушат друг друга)</td><td><kbd>FUNC</kbd> + <kbd>8</kbd></td></tr>
+   </table></div>
+  <div class="panel"><h3 style="margin-top:0">Секвенсер и память</h3><table>
+    <tr><td>Шаги партии</td><td><kbd>EDIT/STEP</kbd> → <kbd>FUNC</kbd> + партия → <kbd>1–16</kbd></td></tr>
+    <tr><td>Вероятность шага</td><td>держать шаг + крутить <kbd>LEVEL</kbd></td></tr>
+    <tr><td>Акцент / нарезка</td><td><kbd>ACCENT</kbd> / <kbd>SLICE</kbd> → шаги; держать шаг + <kbd>LEVEL</kbd> — сила</td></tr>
+    <tr><td>Разная длина партий</td><td><kbd>ACT. STEP</kbd> → шаги (полиритмы)</td></tr>
+    <tr><td>Живая запись</td><td><kbd>REC</kbd> → играйте кнопками 1–6</td></tr>
+    <tr><td>Motion вкл/выкл</td><td><kbd>FUNC</kbd> + <kbd>12</kbd></td></tr>
+    <tr><td>Swing</td><td>ручка <kbd>SWING</kbd></td></tr>
+    <tr><td>Стереть партию / всё</td><td><kbd>FUNC</kbd> + <kbd>15</kbd> / <kbd>16</kbd></td></tr>
+    <tr><td>Сохранить / загрузить бит</td><td><kbd>FUNC</kbd> + <kbd>SAVE PRG.</kbd> / <kbd>LOAD PRG.</kbd> → <kbd>1–16</kbd></td></tr>
+    <tr><td>Сохранить / загрузить звуки</td><td><kbd>FUNC</kbd> + <kbd>SAVE KIT</kbd> / <kbd>LOAD KIT</kbd> → <kbd>1–16</kbd></td></tr>
+   </table>
+   <div class="warn">Темп, SWING и громкость в программу не сохраняются. Заводской сброс: включить с зажатыми <kbd>FUNC</kbd> + <kbd>▶</kbd> → «Fct rESt» → <kbd>REC</kbd>.</div></div>
+  </div>
+  <h3>🎛 Наш набор звуков (kit)</h3><div class="panel">${recipeKit()}</div>
+  <p class="note">По официальному руководству KORG volca drum. На живой машинке пока не проверяли.</p>`;
   app.innerHTML=`${setupBar()}<h1>Шпаргалка по кнопкам</h1>
   <p class="lead">Всё самое нужное на одной странице. Мелкая подпись под кнопкой — это её функция вместе с <kbd>FUNC</kbd>.</p>
-  ${has('beats')?beatsHelp:''}${has('bass')?bassHelp:''}`;
+  ${has('beats')?beatsHelp:''}${has('drum')?drumHelp:''}${has('bass')?bassHelp:''}`;
   bindSetup(pageHelp);
 }
 
